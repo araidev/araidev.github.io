@@ -1,4 +1,3 @@
-html
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
@@ -32,7 +31,7 @@ html
       background-color: #09090b;
       color: #f4f4f5;
     }
-    font-mono, textarea, code, pre {
+    .font-mono, textarea, code, pre, input.font-mono {
       font-family: 'JetBrains Mono', monospace;
     }
     ::-webkit-scrollbar {
@@ -49,18 +48,27 @@ html
     ::-webkit-scrollbar-thumb:hover {
       background: #3f3f46;
     }
+    input[type=number]::-webkit-inner-spin-button, 
+    input[type=number]::-webkit-outer-spin-button { 
+      -webkit-appearance: none; 
+      margin: 0; 
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between selection:bg-emerald-500/30 selection:text-emerald-300">
 
   <!-- Header -->
   <header class="border-b border-border/80 bg-card/60 backdrop-blur sticky top-0 z-30">
-    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
         <div class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
           <i class="fa-solid fa-bolt text-sm"></i>
         </div>
         <span class="font-bold text-sm tracking-tight text-zinc-100">Proxy Generator</span>
+        <span id="totalIpBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono text-[11px] font-semibold">0 IPs</span>
       </div>
 
       <button onclick="downloadSelfHtml()" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-border transition flex items-center justify-center" title="Save Offline HTML">
@@ -70,20 +78,20 @@ html
   </header>
 
   <!-- Main Container -->
-  <main class="max-w-5xl mx-auto px-4 py-5 w-full flex-grow space-y-4">
+  <main class="max-w-6xl mx-auto px-4 py-5 w-full flex-grow space-y-4">
 
-    <!-- Input Box -->
+    <!-- Input Section Card -->
     <div class="bg-card border border-border rounded-xl p-3.5 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <input type="text" id="prefixInput" placeholder="Prefix" spellcheck="false"
+        <input type="text" id="prefixInput" placeholder="Prefix" spellcheck="false" oninput="reapplySplit()"
           class="bg-surface border border-border rounded-lg px-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50 w-32 font-mono transition">
 
         <div class="flex items-center gap-2">
-          <button onclick="pasteClipboard()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-border transition flex items-center gap-1.5">
-            <i class="fa-regular fa-clipboard"></i>
+          <button onclick="pasteClipboard()" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-border transition flex items-center justify-center">
+            <i class="fa-regular fa-clipboard text-xs"></i>
           </button>
-          <button onclick="clearInput()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-rose-400 border border-border transition flex items-center gap-1.5">
-            <i class="fa-regular fa-trash-can"></i>
+          <button onclick="clearInput()" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-rose-400 border border-border transition flex items-center justify-center">
+            <i class="fa-regular fa-trash-can text-xs"></i>
           </button>
           <button id="btnGenerate" onclick="generate()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/50 transition flex items-center gap-1.5">
             <i id="btnSpinner" class="fa-solid fa-bolt text-xs"></i>
@@ -92,48 +100,92 @@ html
         </div>
       </div>
 
-      <textarea id="rawInput" rows="6" spellcheck="false" placeholder="IP:PORT:USER:PASS"
+      <textarea id="rawInput" rows="5" spellcheck="false" placeholder="IP:PORT:USER:PASS"
         class="w-full bg-surface border border-border rounded-lg p-3 font-mono text-xs text-emerald-400 focus:outline-none focus:border-emerald-500/50 transition resize-y"></textarea>
     </div>
 
-    <!-- Country Badges Row -->
+    <!-- Country Summary Badges -->
     <div id="badgeContainer" class="flex flex-wrap gap-1.5 text-xs"></div>
 
-    <!-- Output Section -->
-    <div id="outputCard" class="bg-card border border-border rounded-xl p-3.5 space-y-3">
-      <!-- Segmented Tab Navigation -->
-      <div class="flex items-center justify-between border-b border-border pb-2.5">
-        <div class="flex p-0.5 bg-surface border border-border rounded-lg text-xs">
-          <button id="tabNekoBtn" onclick="switchTab('neko')" class="px-3 py-1 rounded-md font-medium text-emerald-400 bg-card transition">NekoBox</button>
-          <button id="tabV2rayBtn" onclick="switchTab('v2ray')" class="px-3 py-1 rounded-md font-medium text-zinc-400 hover:text-zinc-200 transition">v2rayNG</button>
+    <!-- 3 Split Output Textboxes Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+      <!-- Box 1 -->
+      <div class="bg-card border border-border rounded-xl p-3.5 space-y-2.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-border">
+          <div class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono text-[11px] font-bold">#1</span>
+            <input type="number" id="countInput1" min="0" placeholder="auto" oninput="reapplySplit()"
+              class="w-16 bg-surface border border-border rounded px-2 py-0.5 font-mono text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50 text-center">
+            <span id="boxBadge1" class="px-2 py-0.5 rounded-full bg-zinc-900 border border-border font-mono text-[10px] text-zinc-400">0</span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button onclick="copyBox(1)" class="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-border text-xs transition flex items-center gap-1">
+              <i id="copyIcon1" class="fa-regular fa-copy"></i>
+            </button>
+            <button onclick="downloadBox(1)" class="w-7 h-7 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-border text-xs transition flex items-center justify-center">
+              <i class="fa-solid fa-file-arrow-down"></i>
+            </button>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <button id="btnCopy" onclick="copyCurrentTab()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-border transition flex items-center gap-1.5">
-            <i id="copyIcon" class="fa-regular fa-copy"></i>
-            <span id="copyText">Copy</span>
-          </button>
-          <button onclick="downloadCurrentTab()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-border transition flex items-center gap-1.5">
-            <i class="fa-solid fa-file-arrow-down"></i>
-          </button>
+        <textarea id="boxOutput1" readonly rows="9" spellcheck="false"
+          class="w-full bg-surface border border-border rounded-lg p-3 font-mono text-[11px] text-emerald-400 focus:outline-none resize-none flex-grow"></textarea>
+      </div>
+
+      <!-- Box 2 -->
+      <div class="bg-card border border-border rounded-xl p-3.5 space-y-2.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-border">
+          <div class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono text-[11px] font-bold">#2</span>
+            <input type="number" id="countInput2" min="0" placeholder="auto" oninput="reapplySplit()"
+              class="w-16 bg-surface border border-border rounded px-2 py-0.5 font-mono text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50 text-center">
+            <span id="boxBadge2" class="px-2 py-0.5 rounded-full bg-zinc-900 border border-border font-mono text-[10px] text-zinc-400">0</span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button onclick="copyBox(2)" class="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-border text-xs transition flex items-center gap-1">
+              <i id="copyIcon2" class="fa-regular fa-copy"></i>
+            </button>
+            <button onclick="downloadBox(2)" class="w-7 h-7 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-border text-xs transition flex items-center justify-center">
+              <i class="fa-solid fa-file-arrow-down"></i>
+            </button>
+          </div>
         </div>
+
+        <textarea id="boxOutput2" readonly rows="9" spellcheck="false"
+          class="w-full bg-surface border border-border rounded-lg p-3 font-mono text-[11px] text-emerald-400 focus:outline-none resize-none flex-grow"></textarea>
       </div>
 
-      <!-- Tab View NekoBox -->
-      <div id="nekoTab" class="space-y-2">
-        <textarea id="nekoOutput" readonly rows="8" spellcheck="false"
-          class="w-full bg-surface border border-border rounded-lg p-3 font-mono text-xs text-emerald-400 focus:outline-none"></textarea>
+      <!-- Box 3 -->
+      <div class="bg-card border border-border rounded-xl p-3.5 space-y-2.5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-border">
+          <div class="flex items-center gap-2">
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono text-[11px] font-bold">#3</span>
+            <input type="number" id="countInput3" min="0" placeholder="auto" oninput="reapplySplit()"
+              class="w-16 bg-surface border border-border rounded px-2 py-0.5 font-mono text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50 text-center">
+            <span id="boxBadge3" class="px-2 py-0.5 rounded-full bg-zinc-900 border border-border font-mono text-[10px] text-zinc-400">0</span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button onclick="copyBox(3)" class="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-border text-xs transition flex items-center gap-1">
+              <i id="copyIcon3" class="fa-regular fa-copy"></i>
+            </button>
+            <button onclick="downloadBox(3)" class="w-7 h-7 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-border text-xs transition flex items-center justify-center">
+              <i class="fa-solid fa-file-arrow-down"></i>
+            </button>
+          </div>
+        </div>
+
+        <textarea id="boxOutput3" readonly rows="9" spellcheck="false"
+          class="w-full bg-surface border border-border rounded-lg p-3 font-mono text-[11px] text-emerald-400 focus:outline-none resize-none flex-grow"></textarea>
       </div>
 
-      <!-- Tab View v2rayNG -->
-      <div id="v2rayTab" class="hidden space-y-2">
-        <textarea id="v2rayOutput" readonly rows="8" spellcheck="false"
-          class="w-full bg-surface border border-border rounded-lg p-3 font-mono text-xs text-amber-400 focus:outline-none"></textarea>
-      </div>
-
-      <!-- Parsed Proxy Pills List -->
-      <div id="proxyPillsList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 pt-1"></div>
     </div>
+
+    <!-- Parsed Proxy Pills Grid -->
+    <div id="proxyPillsList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 pt-1"></div>
 
   </main>
 
@@ -148,8 +200,8 @@ html
 104.164.49.38:7693:lmmlajso:v3jv44w5d4sn
 23.26.71.145:5628:lmmlajso:v3jv44w5d4sn`;
 
-    const GEO_CACHE_KEY = 'geo_cache_v1';
-    let currentTab = 'neko';
+    const GEO_CACHE_KEY = 'geo_cache_v2';
+    let globalProcessedList = [];
 
     window.onload = function() {
       const rawInput = document.getElementById('rawInput');
@@ -158,26 +210,6 @@ html
       }
       generate();
     };
-
-    function switchTab(tab) {
-      currentTab = tab;
-      const nekoBtn = document.getElementById('tabNekoBtn');
-      const v2rayBtn = document.getElementById('tabV2rayBtn');
-      const nekoTab = document.getElementById('nekoTab');
-      const v2rayTab = document.getElementById('v2rayTab');
-
-      if (tab === 'neko') {
-        nekoBtn.className = "px-3 py-1 rounded-md font-medium text-emerald-400 bg-card transition";
-        v2rayBtn.className = "px-3 py-1 rounded-md font-medium text-zinc-400 hover:text-zinc-200 transition";
-        nekoTab.classList.remove('hidden');
-        v2rayTab.classList.add('hidden');
-      } else {
-        v2rayBtn.className = "px-3 py-1 rounded-md font-medium text-amber-400 bg-card transition";
-        nekoBtn.className = "px-3 py-1 rounded-md font-medium text-zinc-400 hover:text-zinc-200 transition";
-        v2rayTab.classList.remove('hidden');
-        nekoTab.classList.add('hidden');
-      }
-    }
 
     function getGeoCache() {
       try {
@@ -200,18 +232,9 @@ html
       return String.fromCodePoint(...codePoints);
     }
 
-    function cleanCountryName(code, name) {
-      if (!name) return code;
-      const n = name.trim();
-      if (code === 'US' || /united states/i.test(n)) return 'US';
-      if (code === 'GB' || /united kingdom/i.test(n)) return 'UK';
-      if (code === 'AE' || /united arab emirates/i.test(n)) return 'UAE';
-      return n.split(' ')[0].replace(/[^a-zA-Z]/g, '');
-    }
-
     async function fetchIPCountry(ip) {
       const cache = getGeoCache();
-      if (cache[ip]) return cache[ip];
+      if (cache[ip] && cache[ip].fullName) return cache[ip];
 
       // 1. ipwho.is
       try {
@@ -221,7 +244,7 @@ html
           if (data && data.success !== false && data.country_code) {
             const result = {
               code: data.country_code.toUpperCase(),
-              name: cleanCountryName(data.country_code.toUpperCase(), data.country),
+              fullName: data.country ? data.country.trim() : data.country_code.toUpperCase(),
               flag: getFlagEmoji(data.country_code)
             };
             cache[ip] = result;
@@ -239,7 +262,7 @@ html
           if (data && data.countryCode) {
             const result = {
               code: data.countryCode.toUpperCase(),
-              name: cleanCountryName(data.countryCode.toUpperCase(), data.countryName),
+              fullName: data.countryName ? data.countryName.trim() : data.countryCode.toUpperCase(),
               flag: getFlagEmoji(data.countryCode)
             };
             cache[ip] = result;
@@ -257,7 +280,7 @@ html
           if (data && data.country_code) {
             const result = {
               code: data.country_code.toUpperCase(),
-              name: cleanCountryName(data.country_code.toUpperCase(), data.country_name),
+              fullName: data.country_name ? data.country_name.trim() : data.country_code.toUpperCase(),
               flag: getFlagEmoji(data.country_code)
             };
             cache[ip] = result;
@@ -267,12 +290,15 @@ html
         }
       } catch (e) {}
 
-      return { code: 'XX', name: 'Unknown', flag: '🌐' };
+      return { code: 'XX', fullName: 'Unknown', flag: '🌐' };
     }
 
     async function generate() {
       const rawText = document.getElementById('rawInput').value.trim();
-      if (!rawText) return;
+      if (!rawText) {
+        clearOutputs();
+        return;
+      }
 
       const lines = rawText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
       const parsedItems = [];
@@ -289,9 +315,14 @@ html
         }
       }
 
-      if (parsedItems.length === 0) return;
+      document.getElementById('totalIpBadge').innerText = `${parsedItems.length} IPs`;
 
-      // Loading State
+      if (parsedItems.length === 0) {
+        clearOutputs();
+        return;
+      }
+
+      // Spinner state
       const btnSpinner = document.getElementById('btnSpinner');
       btnSpinner.className = "fa-solid fa-spinner fa-spin text-xs";
 
@@ -301,74 +332,145 @@ html
         processedList.push({
           ...item,
           countryCode: geo.code,
-          countryName: geo.name,
+          fullName: geo.fullName,
           flag: geo.flag
         });
       }
 
-      // Sort: US first, then alphabetical
+      // Sort: United States first, then alphabetical by full name
       processedList.sort((a, b) => {
         if (a.countryCode === 'US' && b.countryCode !== 'US') return -1;
         if (a.countryCode !== 'US' && b.countryCode === 'US') return 1;
-        return a.countryCode.localeCompare(b.countryCode);
+        return a.fullName.localeCompare(b.fullName);
       });
 
-      // Tags calculation
-      const prefix = document.getElementById('prefixInput').value.trim();
-      const prefixStr = prefix ? `${prefix}-` : '';
+      globalProcessedList = processedList;
 
-      const counts = {};
-      processedList.forEach(i => counts[i.countryCode] = (counts[i.countryCode] || 0) + 1);
-
-      const seqs = {};
-      processedList.forEach(item => {
-        const code = item.countryCode;
-        seqs[code] = (seqs[code] || 0) + 1;
-
-        if (counts[code] > 1) {
-          item.tag = `${prefixStr}${code}-${seqs[code]}`;
-        } else {
-          item.tag = `${prefixStr}${code}-${item.countryName}`;
-        }
-      });
-
-      render(processedList, counts);
+      reapplySplit();
 
       btnSpinner.className = "fa-solid fa-bolt text-xs";
     }
 
-    function render(list, counts) {
-      // Badges
+    function reapplySplit() {
+      const list = globalProcessedList;
+      const total = list.length;
+      document.getElementById('totalIpBadge').innerText = `${total} IPs`;
+
+      if (total === 0) {
+        clearOutputs();
+        return;
+      }
+
+      // Apply tags with prefix and full country name rules
+      const prefix = document.getElementById('prefixInput').value.trim();
+      const prefixStr = prefix ? `${prefix}-` : '';
+
+      const counts = {};
+      list.forEach(i => counts[i.countryCode] = (counts[i.countryCode] || 0) + 1);
+
+      const seqs = {};
+      list.forEach(item => {
+        const code = item.countryCode;
+        seqs[code] = (seqs[code] || 0) + 1;
+
+        if (counts[code] > 1) {
+          item.tag = `${prefixStr}${item.fullName}-${seqs[code]}`;
+        } else {
+          item.tag = `${prefixStr}${item.fullName}`;
+        }
+      });
+
+      // Render Country Summary Badges
+      renderBadges(list, counts);
+
+      // Read numeric inputs for 3 boxes
+      const inputs = [
+        document.getElementById('countInput1'),
+        document.getElementById('countInput2'),
+        document.getElementById('countInput3')
+      ];
+
+      const specs = inputs.map(inp => {
+        const val = inp.value.trim();
+        if (val === '' || isNaN(val)) return null;
+        const num = parseInt(val, 10);
+        return num < 0 ? 0 : num;
+      });
+
+      const allocatedCounts = [0, 0, 0];
+      let remaining = total;
+
+      // 1. Explicitly specified values in order 1 -> 2 -> 3
+      for (let i = 0; i < 3; i++) {
+        if (specs[i] !== null) {
+          const take = Math.min(specs[i], remaining);
+          allocatedCounts[i] = take;
+          remaining -= take;
+        }
+      }
+
+      // 2. Divide remaining evenly among unspecified boxes
+      const unspecifiedIndices = [];
+      for (let i = 0; i < 3; i++) {
+        if (specs[i] === null) unspecifiedIndices.push(i);
+      }
+
+      if (unspecifiedIndices.length > 0) {
+        const base = Math.floor(remaining / unspecifiedIndices.length);
+        const extra = remaining % unspecifiedIndices.length;
+
+        unspecifiedIndices.forEach((boxIdx, idx) => {
+          const take = base + (idx < extra ? 1 : 0);
+          allocatedCounts[boxIdx] = take;
+        });
+      }
+
+      // Update placeholders and render textareas
+      let startIndex = 0;
+      for (let i = 0; i < 3; i++) {
+        const boxNum = i + 1;
+        const count = allocatedCounts[i];
+
+        if (specs[i] === null) {
+          inputs[i].placeholder = count;
+        }
+
+        document.getElementById(`boxBadge${boxNum}`).innerText = count;
+
+        const slice = list.slice(startIndex, startIndex + count);
+        startIndex += count;
+
+        const nekoOutbounds = slice.map(item => ({
+          type: "socks",
+          tag: item.tag,
+          server: item.ip,
+          server_port: item.port,
+          version: "5",
+          username: item.user,
+          password: item.pass
+        }));
+
+        const outText = slice.length > 0 ? JSON.stringify({ outbounds: nekoOutbounds }, null, 2) : '';
+        document.getElementById(`boxOutput${boxNum}`).value = outText;
+      }
+
+      // Render Proxy Pills
+      renderPills(list);
+    }
+
+    function renderBadges(list, counts) {
       const badgeContainer = document.getElementById('badgeContainer');
       badgeContainer.innerHTML = '';
       Object.keys(counts).forEach(code => {
         const sample = list.find(i => i.countryCode === code);
         const badge = document.createElement('span');
-        badge.className = "px-2 py-0.5 rounded-md bg-zinc-900 border border-border text-zinc-300 font-mono text-[11px] flex items-center gap-1";
-        badge.innerHTML = `<span>${sample ? sample.flag : ''}</span><span class="font-bold">${code}</span><span class="text-zinc-500">${counts[code]}</span>`;
+        badge.className = "px-2 py-1 rounded-md bg-zinc-900 border border-border text-zinc-300 font-mono text-[11px] flex items-center gap-1.5";
+        badge.innerHTML = `<span>${sample ? sample.flag : ''}</span><span class="font-semibold text-zinc-200">${sample ? sample.fullName : code}</span><span class="text-emerald-400 font-bold">${counts[code]}</span>`;
         badgeContainer.appendChild(badge);
       });
+    }
 
-      // NekoBox JSON
-      const nekoOutbounds = list.map(item => ({
-        type: "socks",
-        tag: item.tag,
-        server: item.ip,
-        server_port: item.port,
-        version: "5",
-        username: item.user,
-        password: item.pass
-      }));
-      document.getElementById('nekoOutput').value = JSON.stringify({ outbounds: nekoOutbounds }, null, 2);
-
-      // v2rayNG Base64
-      const v2rayLines = list.map(item => {
-        const auth = btoa(`${item.user}:${item.pass}`);
-        return `socks://${auth}@${item.ip}:${item.port}#${encodeURIComponent(item.tag)}`;
-      });
-      document.getElementById('v2rayOutput').value = v2rayLines.join('\n');
-
-      // Proxy Pills
+    function renderPills(list) {
       const proxyPillsList = document.getElementById('proxyPillsList');
       proxyPillsList.innerHTML = '';
       list.forEach(item => {
@@ -377,12 +479,24 @@ html
         pill.innerHTML = `
           <div class="flex items-center gap-1.5 truncate">
             <span>${item.flag}</span>
-            <span class="font-semibold text-emerald-400">${item.tag}</span>
+            <span class="font-semibold text-emerald-400 truncate">${item.tag}</span>
           </div>
-          <span class="text-zinc-500 text-[11px]">${item.ip}:${item.port}</span>
+          <span class="text-zinc-500 text-[11px] shrink-0">${item.ip}:${item.port}</span>
         `;
         proxyPillsList.appendChild(pill);
       });
+    }
+
+    function clearOutputs() {
+      globalProcessedList = [];
+      document.getElementById('totalIpBadge').innerText = '0 IPs';
+      document.getElementById('badgeContainer').innerHTML = '';
+      document.getElementById('proxyPillsList').innerHTML = '';
+      for (let i = 1; i <= 3; i++) {
+        document.getElementById(`boxOutput${i}`).value = '';
+        document.getElementById(`boxBadge${i}`).innerText = '0';
+        document.getElementById(`countInput${i}`).placeholder = 'auto';
+      }
     }
 
     async function pasteClipboard() {
@@ -397,40 +511,25 @@ html
 
     function clearInput() {
       document.getElementById('rawInput').value = '';
-      document.getElementById('nekoOutput').value = '';
-      document.getElementById('v2rayOutput').value = '';
-      document.getElementById('badgeContainer').innerHTML = '';
-      document.getElementById('proxyPillsList').innerHTML = '';
+      clearOutputs();
     }
 
-    function copyCurrentTab() {
-      const text = currentTab === 'neko' 
-        ? document.getElementById('nekoOutput').value 
-        : document.getElementById('v2rayOutput').value;
-
+    function copyBox(boxNum) {
+      const text = document.getElementById(`boxOutput${boxNum}`).value;
       if (!text) return;
 
-      const copyIcon = document.getElementById('copyIcon');
-      const copyText = document.getElementById('copyText');
-
+      const icon = document.getElementById(`copyIcon${boxNum}`);
       navigator.clipboard.writeText(text).then(() => {
-        copyIcon.className = "fa-solid fa-check text-emerald-400";
-        copyText.innerText = "Copied";
+        icon.className = "fa-solid fa-check text-emerald-400";
         setTimeout(() => {
-          copyIcon.className = "fa-regular fa-copy";
-          copyText.innerText = "Copy";
+          icon.className = "fa-regular fa-copy";
         }, 2000);
       });
     }
 
-    function downloadCurrentTab() {
-      if (currentTab === 'neko') {
-        const text = document.getElementById('nekoOutput').value;
-        if (text) downloadFile('nekobox.json', text, 'application/json');
-      } else {
-        const text = document.getElementById('v2rayOutput').value;
-        if (text) downloadFile('v2rayng.txt', text, 'text/plain');
-      }
+    function downloadBox(boxNum) {
+      const text = document.getElementById(`boxOutput${boxNum}`).value;
+      if (text) downloadFile(`nekobox-${boxNum}.json`, text, 'application/json');
     }
 
     function downloadFile(filename, text, mime) {
