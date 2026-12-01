@@ -194,9 +194,18 @@
         <div id="view-tools" class="view-section" style="margin-top: 15px;">
             <div class="section-card" style="padding: 15px; background: #f0f2f5;">
                 
-                <!-- KARTU FITUR COUNT (PALING ATAS KHUSUS TAB RIWAYAT) -->
+                <!-- KARTU FITUR COUNT (PALING ATAS KHUSUS TAB RIWAYAT, TERHUBUNG DENGAN LAYER NOTES) -->
                 <div id="trash-count-card" style="display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1px solid #e4e6eb; border-radius: 10px; padding: 12px 15px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
-                    <div id="trash-count-value" style="font-size: 24px; font-weight: 800; color: #1c1e21; padding-left: 4px;">0</div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <select id="trash-layer-selector" onchange="onTrashLayerChange(this.value)" style="padding: 8px 10px; border: 1px solid #cdd0d4; border-radius: 6px; background: white; font-weight: 700; color: #1c1e21; cursor: pointer; outline: none; font-size: 14px; flex-shrink: 0;">
+                            <option value="Catatan_A">A</option>
+                            <option value="Catatan_B">B</option>
+                            <option value="Catatan_C">C</option>
+                            <option value="Catatan_D">D</option>
+                            <option value="Catatan_E">E</option>
+                        </select>
+                        <div id="trash-count-value" style="font-size: 24px; font-weight: 800; color: #1c1e21;">0</div>
+                    </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <button type="button" onclick="updateTrashCount(-1)" style="width: 38px; height: 38px; border-radius: 50%; border: 1px solid #ccd0d5; background: #f0f2f5; color: #1c1e21; display: flex; align-items: center; justify-content: center; cursor: pointer;" title="Kurangi">
                             <i class="fa-solid fa-caret-down" style="font-size: 18px;"></i>
