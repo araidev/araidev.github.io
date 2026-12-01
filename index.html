@@ -193,6 +193,23 @@
         <!-- ================= 4: PENGINGAT (TOOLS/TRASH) ================= -->
         <div id="view-tools" class="view-section" style="margin-top: 15px;">
             <div class="section-card" style="padding: 15px; background: #f0f2f5;">
+                
+                <!-- KARTU FITUR COUNT (PALING ATAS KHUSUS TAB RIWAYAT) -->
+                <div id="trash-count-card" style="display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1px solid #e4e6eb; border-radius: 10px; padding: 12px 15px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+                    <div id="trash-count-value" style="font-size: 24px; font-weight: 800; color: #1c1e21; padding-left: 4px;">0</div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <button type="button" onclick="updateTrashCount(-1)" style="width: 38px; height: 38px; border-radius: 50%; border: 1px solid #ccd0d5; background: #f0f2f5; color: #1c1e21; display: flex; align-items: center; justify-content: center; cursor: pointer;" title="Kurangi">
+                            <i class="fa-solid fa-caret-down" style="font-size: 18px;"></i>
+                        </button>
+                        <button type="button" onclick="updateTrashCount(1)" style="width: 38px; height: 38px; border-radius: 50%; border: 1px solid #ccd0d5; background: #f0f2f5; color: #1c1e21; display: flex; align-items: center; justify-content: center; cursor: pointer;" title="Tambah">
+                            <i class="fa-solid fa-caret-up" style="font-size: 18px;"></i>
+                        </button>
+                        <button type="button" onclick="resetTrashCount()" style="width: 38px; height: 38px; border-radius: 50%; border: 1px solid #ccd0d5; background: #f0f2f5; color: #e41e3f; display: flex; align-items: center; justify-content: center; cursor: pointer;" title="Reset ke 0">
+                            <i class="fa-solid fa-rotate-right" style="font-size: 14px;"></i>
+                        </button>
+                    </div>
+                </div>
+
                 <div id="tools-container" style="display: flex; flex-direction: column; padding-bottom: 20px;"></div>
             </div>
         </div>
@@ -257,6 +274,20 @@
                 <button class="m-btn btn-primary" style="flex:1; margin-left:0; padding:12px;" onclick="editNote()"><i class="fas fa-edit"></i> Edit</button>
                 <button class="m-btn btn-primary" style="flex:1; background:#f39c12; margin-left:0; padding:12px;" onclick="copyNoteContent(this)"><i class="fas fa-copy"></i> Salin</button>
                 <button class="m-btn btn-danger" style="width:50px; margin-left:0; padding:12px;" onclick="deleteNote()"><i class="fas fa-trash"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DETAIL RIWAYAT (POPUP INFO) -->
+    <div id="modal-trash-detail" class="modal-overlay" onclick="closeModal('modal-trash-detail')">
+        <div class="modal-box" style="max-width: 400px; padding: 20px;" onclick="event.stopPropagation()">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3 style="margin: 0; font-size: 16px; color: var(--fb-text);">Detail Riwayat</h3>
+                <i class="fa-solid fa-times" style="cursor: pointer; color: #888; font-size: 18px;" onclick="closeModal('modal-trash-detail')"></i>
+            </div>
+            <div id="trash-detail-body" style="display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto;"></div>
+            <div style="margin-top: 18px;">
+                <button class="m-btn" style="width: 100%; margin-left: 0; background: var(--fb-bg); color: var(--fb-text); padding: 12px;" onclick="closeModal('modal-trash-detail')">TUTUP</button>
             </div>
         </div>
     </div>
