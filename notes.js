@@ -82,13 +82,30 @@ function updateStatsUI() {
 }
 
 // ==========================================
-// KENDALI LAYER & GEMBOK 
+// KENDALI LAYER & GEMBOK (SINKRON DENGAN COUNT)
 // ==========================================
 export function changeLayer(val) {
+    if (isLayerLocked) {
+        const layerSelector = document.getElementById('layer-selector');
+        const trashSelector = document.getElementById('trash-layer-selector');
+        if (layerSelector) layerSelector.value = currentLayer;
+        if (trashSelector) trashSelector.value = currentLayer;
+        return;
+    }
+
     currentLayer = val;
     localStorage.setItem('notes_active_layer', currentLayer);
+
+    const layerSelector = document.getElementById('layer-selector');
+    const trashSelector = document.getElementById('trash-layer-selector');
+    if (layerSelector) layerSelector.value = currentLayer;
+    if (trashSelector) trashSelector.value = currentLayer;
+
     syncNotes();
     syncStats();
+    if (typeof window.syncTrashCount === 'function') {
+        window.syncTrashCount(currentLayer);
+    }
 }
 window.changeLayer = changeLayer;
 
@@ -101,20 +118,29 @@ window.toggleLayerLock = toggleLayerLock;
 
 function applyLayerLockState() {
     const layerSelector = document.getElementById('layer-selector');
+    const trashSelector = document.getElementById('trash-layer-selector');
     const lockBtn = document.getElementById('btn-lock-layer');
-    if (!layerSelector || !lockBtn) return;
+
+    [layerSelector, trashSelector].forEach(sel => {
+        if (!sel) return;
+        if (isLayerLocked) {
+            sel.disabled = true;
+            sel.style.background = '#f0f2f5';
+            sel.style.cursor = 'not-allowed';
+        } else {
+            sel.disabled = false;
+            sel.style.background = 'white';
+            sel.style.cursor = 'pointer';
+        }
+    });
+
+    if (!lockBtn) return;
 
     if (isLayerLocked) {
-        layerSelector.disabled = true;
-        layerSelector.style.background = '#f0f2f5';
-        layerSelector.style.cursor = 'not-allowed';
         lockBtn.innerHTML = '<i class="fa-solid fa-lock"></i>';
         lockBtn.style.color = '#e74c3c'; 
         lockBtn.style.background = '#fadbd8'; 
     } else {
-        layerSelector.disabled = false;
-        layerSelector.style.background = 'white';
-        layerSelector.style.cursor = 'pointer';
         lockBtn.innerHTML = '<i class="fa-solid fa-unlock"></i>';
         lockBtn.style.color = '#65676b';
         lockBtn.style.background = '#e4e6eb';
@@ -128,14 +154,17 @@ let currentNotesRef = null;
 
 document.addEventListener('DOMContentLoaded', () => { 
     const layerSelector = document.getElementById('layer-selector');
+    const trashSelector = document.getElementById('trash-layer-selector');
     
-    if(layerSelector) {
-        layerSelector.value = currentLayer;
-        applyLayerLockState();
-    }
+    if (layerSelector) layerSelector.value = currentLayer;
+    if (trashSelector) trashSelector.value = currentLayer;
+    applyLayerLockState();
 
     syncNotes(); 
-    syncStats(); 
+    syncStats();
+    if (typeof window.syncTrashCount === 'function') {
+        window.syncTrashCount(currentLayer);
+    }
 });
 
 function getNotesPath() { return `notes/${currentLayer}`; }
