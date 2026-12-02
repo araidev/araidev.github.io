@@ -3,6 +3,7 @@ import { showModal } from './ui.js';
 
 let trashCache = {};
 let currentCountRef = null;
+let currentCountCallback = null;
 
 function getActiveLayer() {
     return localStorage.getItem('notes_active_layer') || 'Catatan_A';
@@ -10,6 +11,10 @@ function getActiveLayer() {
 
 function isLayerLockedState() {
     return localStorage.getItem('notes_layer_locked') === 'true';
+}
+
+function isCountDisabledLayer(layer) {
+    return layer === 'Catatan_Y' || layer === 'Catatan_Z';
 }
 
 function escapeHTML(str) {
@@ -41,28 +46,64 @@ function copyTextFallback(text) {
     }
 }
 
+function setCountButtonsDisabled(disabled) {
+    const btnDown = document.getElementById('btn-trash-count-down');
+    const btnUp = document.getElementById('btn-trash-count-up');
+    const btnReset = document.getElementById('btn-trash-count-reset');
+
+    [btnDown, btnUp, btnReset].forEach(btn => {
+        if (!btn) return;
+        btn.disabled = disabled;
+        btn.style.opacity = disabled ? '0.4' : '1';
+        btn.style.cursor = disabled ? 'not-allowed' : 'pointer';
+    });
+}
+
 window.syncTrashCount = function(layer) {
     const activeLayer = layer || getActiveLayer();
     const trashSelector = document.getElementById('trash-layer-selector');
+    const isRedLayer = (activeLayer === 'Catatan_Y' || activeLayer === 'Catatan_Z');
+
     if (trashSelector) {
         trashSelector.value = activeLayer;
         const locked = isLayerLockedState();
         trashSelector.disabled = locked;
         trashSelector.style.background = locked ? '#f0f2f5' : 'white';
         trashSelector.style.cursor = locked ? 'not-allowed' : 'pointer';
+        trashSelector.style.color = isRedLayer ? '#e41e3f' : '#1c1e21';
     }
 
-    if (currentCountRef) {
-        currentCountRef.off();
+    if (currentCountRef && currentCountCallback) {
+        currentCountRef.off('value', currentCountCallback);
+        currentCountRef = null;
+        currentCountCallback = null;
+    }
+
+    const countEl = document.getElementById('trash-count-value');
+
+    if (isCountDisabledLayer(activeLayer)) {
+        setCountButtonsDisabled(true);
+        if (countEl) {
+            countEl.textContent = '-';
+            countEl.style.color = '#a0a3a7';
+        }
+        return;
+    }
+
+    setCountButtonsDisabled(false);
+    if (countEl) {
+        countEl.style.color = '#1c1e21';
     }
 
     currentCountRef = db.ref(`trash_count/${activeLayer}`);
-    currentCountRef.on('value', snap => {
+    currentCountCallback = snap => {
         const val = snap.val();
         const count = (typeof val === 'number' && val >= 0) ? val : 0;
-        const countEl = document.getElementById('trash-count-value');
-        if (countEl) countEl.textContent = count;
-    });
+        if (countEl && !isCountDisabledLayer(getActiveLayer())) {
+            countEl.textContent = count;
+        }
+    };
+    currentCountRef.on('value', currentCountCallback);
 };
 
 window.onTrashLayerChange = function(val) {
@@ -91,6 +132,8 @@ export function initTools() {
 
 window.updateTrashCount = function(delta) {
     const activeLayer = getActiveLayer();
+    if (isCountDisabledLayer(activeLayer)) return;
+
     db.ref(`trash_count/${activeLayer}`).transaction(curr => {
         const current = (typeof curr === 'number' && curr >= 0) ? curr : 0;
         return Math.max(0, current + delta);
@@ -99,6 +142,8 @@ window.updateTrashCount = function(delta) {
 
 window.resetTrashCount = function() {
     const activeLayer = getActiveLayer();
+    if (isCountDisabledLayer(activeLayer)) return;
+
     db.ref(`trash_count/${activeLayer}`).set(0);
 };
 
