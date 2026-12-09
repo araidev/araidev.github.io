@@ -106,19 +106,19 @@
             padding: 0 6px 0 4px; 
             justify-content: center; 
             align-items: center;
-            border-left: 1px dashed var(--border); /* Pemisah visual yang rapi */
+            border-left: 1px dashed var(--border);
         }
         .btn-act { 
             width: 24px; 
             height: 24px; 
             border-radius: 6px; 
-            border: none; /* Menghilangkan kotak agar tidak sumpek */
+            border: none;
             cursor: pointer; 
             display: flex; 
             justify-content: center; 
             align-items: center; 
             font-size: 12px; 
-            background: transparent; /* Menyatu dengan background kartu */
+            background: transparent;
             color: var(--text-gray); 
             transition: all 0.2s;
         }
@@ -170,7 +170,22 @@
 
     <script>
         const CONFIG = {
-            FILTER_HANYA_JAWA: true,
+            // === ATUR FILTER WILAYAH DI SINI ===
+            // Contoh lain:
+            //   filter (JAWA TIMUR,JAWA BARAT,JAWA TENGAH)
+            //   dikecualikan (MADURA,BANTEN)
+            // Kosongkan filter () untuk mengambil semua wilayah.
+            FILTER_WILAYAH: `
+                filter (JAWA TIMUR)
+                dikecualikan (MADURA)
+            `,
+
+            // Kamus grup wilayah (bisa ditambah sesuai kebutuhan)
+            GRUP_WILAYAH: {
+                "MADURA": ["BANGKALAN", "SAMPANG", "PAMEKASAN", "SUMENEP"],
+                "JAWA": ["JAWA TIMUR", "JAWA TENGAH", "JAWA BARAT", "JAKARTA", "BANTEN", "YOGYAKARTA"],
+                "JABODETABEK": ["JAKARTA", "BOGOR", "DEPOK", "TANGERANG", "TANGERANG SELATAN", "BEKASI"]
+            },
 
             FIREBASE: {
                   apiKey: "AIzaSyAuJjd5dsuFIM8_oclq5V5BaiYmin2ZA4o",
@@ -315,6 +330,7 @@
         // ==========================================
         let dbShopee = {};
         let dbWilayah = [];
+        let dbWilayahFiltered = [];
         let dbNames = [];
         let isAdmin = false;
         const colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
@@ -324,6 +340,63 @@
             return str.toLowerCase().replace(/(?:^|\s|-)\w/g, match => match.toUpperCase());
         }
         function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+        // ==========================================
+        // FILTER WILAYAH FLEKSIBEL
+        // ==========================================
+        function normalisasiWilayah(teks = "") {
+            return teks
+                .toString()
+                .trim()
+                .toUpperCase()
+                .replace(/,\s*(KABUPATEN|KOTA\s+ADM\.?|KOTA)$/i, "")
+                .replace(/^(KABUPATEN|KAB\.?|KOTA\s+ADM\.?|KOTA|PROVINSI|PROV\.?|DAERAH\s+ISTIMEWA|D\.?I\.?|D\.?K\.?I\.?)\s+/i, "")
+                .replace(/\s+/g, " ")
+                .trim();
+        }
+
+        function uraikanDaftarWilayah(teks = "") {
+            const hasil = new Set();
+            for (const item of teks.split(",")) {
+                const nama = normalisasiWilayah(item);
+                if (!nama) continue;
+
+                const grup = CONFIG.GRUP_WILAYAH[nama];
+                if (grup) {
+                    grup.forEach(w => hasil.add(normalisasiWilayah(w)));
+                } else {
+                    hasil.add(nama);
+                }
+            }
+            return hasil;
+        }
+
+        function terapkanFilterWilayah(data, teksAturan = "") {
+            const matchFilter = teksAturan.match(/filter\s*\(([^)]*)\)/i);
+            const matchKecuali = teksAturan.match(/dikecualikan\s*\(([^)]*)\)/i);
+
+            const daftarFilter = uraikanDaftarWilayah(matchFilter ? matchFilter[1] : "");
+            const daftarKecuali = uraikanDaftarWilayah(matchKecuali ? matchKecuali[1] : "");
+
+            return data.filter(w => {
+                const kandidat = [
+                    normalisasiWilayah(w.provinsi),
+                    normalisasiWilayah(w.kota),
+                    (w.provinsi || "").trim().toUpperCase(),
+                    (w.kota || "").trim().toUpperCase()
+                ].filter(Boolean);
+
+                const lolosFilter = daftarFilter.size === 0 || kandidat.some(k => daftarFilter.has(k));
+                const kenaKecuali = kandidat.some(k => daftarKecuali.has(k));
+
+                return lolosFilter && !kenaKecuali;
+            });
+        }
+
+        function perbaruiFilterWilayah() {
+            const hasil = terapkanFilterWilayah(dbWilayah, CONFIG.FILTER_WILAYAH);
+            dbWilayahFiltered = hasil.length > 0 ? hasil : dbWilayah;
+        }
 
         // ==========================================
         // OTENTIKASI & REALTIME DATABASE
@@ -378,10 +451,12 @@
                 }
             }
             dbWilayah = flatData;
+            perbaruiFilterWilayah();
             aktifkanTombolGenerate();
         }).catch(e => {
             console.error("Gagal memuat kota.json:", e);
             dbWilayah = [{ provinsi: "Jawa Timur", kota: "Surabaya", kecamatan: "Krembangan", desa: "Kemayoran", kodepos: "60111" }];
+            perbaruiFilterWilayah();
             aktifkanTombolGenerate();
         });
 
@@ -463,14 +538,7 @@
             const prx = CONFIG.HP_PREFIX[Math.floor(Math.random() * CONFIG.HP_PREFIX.length)];
             const hp = prx + Math.floor(Math.random() * 100000000).toString().padStart(8, '0');
 
-            let baseWilayah = dbWilayah;
-
-            if (CONFIG.FILTER_HANYA_JAWA === true) {
-                const jawaProvinces = ['JAWA TIMUR', 'JAWA TENGAH', 'JAWA BARAT', 'DKI JAKARTA', 'BANTEN', 'DI YOGYAKARTA', 'YOGYAKARTA'];
-                baseWilayah = dbWilayah.filter(w => jawaProvinces.some(j => (w.provinsi || "").toUpperCase().includes(j)));
-                
-                if (baseWilayah.length === 0) baseWilayah = dbWilayah;
-            }
+            let baseWilayah = dbWilayahFiltered.length > 0 ? dbWilayahFiltered : dbWilayah;
 
             let wTarget = [];
             if(Math.random() < 0.30) {
@@ -551,7 +619,6 @@
                 el.className = 'link-card';
                 el.style.border = `2px solid ${accent}`;
 
-                // Upaya pemulihan dari LocalStorage bila database kosong tapi ada di local
                 let titleRandom = (randomCard && randomCard.title) ? randomCard.title.toUpperCase() : localStorage.getItem('local_random_title');
                 if(!titleRandom) titleRandom = "LINK ACAK";
 
@@ -685,14 +752,12 @@
             const rTitle = document.getElementById('random-name').value;
             const rUrl = document.getElementById('random-url').value;
 
-            // Simpan ke Firebase Database
             db.ref('linkshopee/ID_RANDOM_LOCKED').set({
                 title: rTitle,
                 url: rUrl,
                 updatedAt: Date.now()
             });
 
-            // Simpan ke Penyimpanan Internal Browser (LocalStorage)
             if(rUrl.trim() !== '') {
                 localStorage.setItem('local_random_title', rTitle);
                 localStorage.setItem('local_random_url', rUrl);
