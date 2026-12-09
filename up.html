@@ -17,6 +17,7 @@
         :root {
             --bg: #f4f7f6;
             --card-bg: #ffffff;
+            --pinned-bg: #e8f8ec;
             --input-bg: #f8fafc;
             --primary: #2563eb;
             --primary-hover: #1d4ed8;
@@ -24,6 +25,7 @@
             --text-gray: #64748b;
             --border: #cbd5e1;
             --success: #10b981;
+            --success-hover: #059669;
             --danger: #ef4444;
             --warning: #f59e0b;
             --nav-bg: rgba(255, 255, 255, 0.95);
@@ -32,6 +34,7 @@
         [data-theme="dark"] {
             --bg: #0f172a;
             --card-bg: #1e293b;
+            --pinned-bg: rgba(16, 185, 129, 0.16);
             --input-bg: #0f172a;
             --text-dark: #f8fafc;
             --text-gray: #94a3b8;
@@ -80,6 +83,9 @@
             display: flex; background: var(--card-bg); border-radius: 10px; overflow: hidden;
             box-shadow: 0 4px 6px rgba(0,0,0,0.02); min-height: 65px; transition: background 0.3s, border-color 0.3s;
         }
+        .link-card.is-pinned {
+            background: var(--pinned-bg);
+        }
 
         /* Copy Button - Dikecilkan */
         .copy-zone {
@@ -123,7 +129,8 @@
             transition: all 0.2s;
         }
         .btn-act:hover { background: var(--input-bg); color: var(--primary); }
-        .btn-pin.active { color: var(--warning); background: rgba(245, 158, 11, 0.15); }
+        .btn-pin.active { color: #ffffff; background: var(--success); }
+        .btn-pin.active:hover { color: #ffffff; background: var(--success-hover); }
         .btn-del:hover { color: var(--danger); background: rgba(239, 68, 68, 0.15); }
 
         /* FLOATING BUTTON */
@@ -275,7 +282,7 @@
             <input type="hidden" id="form-key">
             <div class="form-group"><label>Judul Kartu</label><input type="text" id="form-name" class="form-input" style="text-transform: uppercase;"></div>
             <div class="form-group"><label>URL / Link</label><textarea id="form-url" class="form-input" style="resize: vertical; height: 70px;"></textarea></div>
-            <div class="form-group"><label>Urutan (Opsional)</label><input type="number" id="form-order" class="form-input" placeholder="Misal: 1"></div>
+            <div class="form-group"><label>Nomor Urutan Tetap (Opsional)</label><input type="number" id="form-order" min="1" class="form-input" placeholder="Misal: 1, 2, 3..."></div>
             <div style="display: flex; gap: 10px;">
                 <div class="form-group" style="flex: 1;"><label>Harga (Opsional)</label><input type="text" id="form-price" class="form-input" onkeyup="formatRupiah(this)"></div>
                 <div class="form-group" style="flex: 1;"><label>Status (Opsional)</label><input type="text" id="form-status" class="form-input" style="text-transform: uppercase;"></div>
@@ -340,6 +347,34 @@
             return str.toLowerCase().replace(/(?:^|\s|-)\w/g, match => match.toUpperCase());
         }
         function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+        // ==========================================
+        // HELPER INTEGRASI URUTAN & CENTANG (PIN)
+        // ==========================================
+        function getOrderNum(item) {
+            if (item.orderNum !== undefined && item.orderNum !== null && item.orderNum !== '' && !isNaN(Number(item.orderNum))) {
+                return Number(item.orderNum);
+            }
+            if (item.order !== undefined && item.order !== null && item.order !== '' && !isNaN(Number(item.order))) {
+                return Number(item.order);
+            }
+            return null;
+        }
+
+        function isCardPinned(item) {
+            if (typeof item.isPinned === 'boolean') return item.isPinned;
+            return !!item.pinnedAt;
+        }
+
+        function getPriorityGroup(item) {
+            const hasNum = getOrderNum(item) !== null;
+            const isPinned = isCardPinned(item);
+
+            if (hasNum && isPinned) return 1;   // Kelompok 1: Berisi angka + dicentang (pin)
+            if (hasNum && !isPinned) return 2;  // Kelompok 2: Berisi angka saja
+            if (!hasNum && isPinned) return 3;  // Kelompok 3: Tanpa angka + dicentang (pin)
+            return 4;                           // Kelompok 4: Tanpa angka + tidak dicentang
+        }
 
         // ==========================================
         // FILTER WILAYAH FLEKSIBEL
@@ -593,23 +628,35 @@
             const randomCard = dbShopee['ID_RANDOM_LOCKED'];
             let regs = Object.keys(dbShopee).filter(k => k !== 'ID_RANDOM_LOCKED').map(k => ({ key: k, ...dbShopee[k] }));
             
-            // LOGIKA PENGURUTAN BARU (Urutan -> Pinned -> Timestamp)
+            // LOGIKA PENGURUTAN 4 TINGKAT (SINKRON DENGAN APLIKASI PERTAMA)
             regs.sort((a, b) => {
-                const orderA = (a.order !== undefined && a.order !== null && a.order !== '') ? Number(a.order) : Infinity;
-                const orderB = (b.order !== undefined && b.order !== null && b.order !== '') ? Number(b.order) : Infinity;
-                
-                // 1. Prioritas Pertama: Nilai Urutan (1, 2, 3...)
-                if (orderA !== orderB) return orderA - orderB;
+                const groupA = getPriorityGroup(a);
+                const groupB = getPriorityGroup(b);
+                if (groupA !== groupB) return groupA - groupB;
 
-                // 2. Prioritas Kedua: Status Pinned
-                if (a.pinnedAt && !b.pinnedAt) return -1;
-                if (!a.pinnedAt && b.pinnedAt) return 1;
-                if (a.pinnedAt && b.pinnedAt) return Number(b.pinnedAt) - Number(a.pinnedAt);
-                
-                // 3. Prioritas Ketiga: Waktu Pembaruan/Pembuatan
-                const timeA = Number(a.updatedAt || a.createdAt || 0);
-                const timeB = Number(b.updatedAt || b.createdAt || 0);
-                return timeB - timeA;
+                // Kelompok 1 & 2 (memiliki nomor urutan)
+                if (groupA === 1 || groupA === 2) {
+                    const numA = getOrderNum(a);
+                    const numB = getOrderNum(b);
+                    if (numA !== numB) return numA - numB;
+
+                    // Jika angka sama, dahulukan yang paling lama dimasukkan
+                    const hasCreatedA = typeof a.createdAt === 'number';
+                    const hasCreatedB = typeof b.createdAt === 'number';
+                    if (hasCreatedA && hasCreatedB && a.createdAt !== b.createdAt) {
+                        return a.createdAt - b.createdAt;
+                    }
+                    if (hasCreatedA !== hasCreatedB) {
+                        return hasCreatedA ? 1 : -1; // Data lama tanpa createdAt lebih dulu
+                    }
+                    return a.key.localeCompare(b.key); // Push key Firebase terlama lebih dulu
+                }
+
+                // Kelompok 3 & 4 (tanpa nomor urutan, mengikuti urutan bawaan)
+                const timeA = Number(a.updatedAt || 0);
+                const timeB = Number(b.updatedAt || 0);
+                if (timeA !== timeB) return timeB - timeA;
+                return b.key.localeCompare(a.key);
             });
 
             // KARTU ACAK
@@ -648,29 +695,34 @@
             // KARTU REGULER
             regs.forEach((d, index) => {
                 const accent = colors[index % colors.length]; 
+                const pinned = isCardPinned(d);
+                const orderVal = getOrderNum(d);
+
                 const el = document.createElement('div');
-                el.className = 'link-card';
-                el.style.border = `2px solid ${d.pinnedAt ? 'var(--warning)' : accent}`;
+                el.className = pinned ? 'link-card is-pinned' : 'link-card';
+                el.style.border = `2px solid ${pinned ? 'var(--success)' : accent}`;
                 
                 const title = d.title ? d.title.toUpperCase() : "UNTITLED";
+                const checkIcon = pinned ? `<i class="fa-solid fa-check" style="color:var(--success); margin-right:4px;"></i>` : '';
+
                 let badges = '';
-                if(d.order) badges += `<span class="badge badge-order">#${d.order}</span>`;
+                if(orderVal !== null) badges += `<span class="badge badge-order">#${orderVal}</span>`;
                 if(d.status) badges += `<span class="badge badge-status">${d.status.toUpperCase()}</span>`;
                 if(d.price) badges += `<span class="badge badge-price">${d.price}</span>`;
                 if(!badges) badges = `<span style="font-size:10px; opacity:0;">.</span>`;
 
                 el.innerHTML = `
-                    <button class="copy-zone" style="background: ${d.pinnedAt ? 'var(--warning)' : accent}; color: white; border-right: 2px solid ${d.pinnedAt ? 'var(--warning)' : accent};" onclick="copyCardLink(event, '${d.url}', this)">
+                    <button class="copy-zone" style="background: ${pinned ? 'var(--success)' : accent}; color: white; border-right: 2px solid ${pinned ? 'var(--success)' : accent};" onclick="copyCardLink(event, '${d.url}', this)">
                         <i class="fa-regular fa-copy"></i>
                     </button>
                     <div class="content-zone" onclick="window.open('${d.url}', '_blank')">
                         <div class="text-info">
-                            <div class="card-title">${title}</div>
+                            <div class="card-title">${checkIcon}${title}</div>
                             <div class="card-subtitle">${badges}</div>
                         </div>
                     </div>
                     <div class="admin-actions" style="display:${isAdmin ? 'flex' : 'none'};">
-                        <button class="btn-act btn-pin ${d.pinnedAt ? 'active' : ''}" onclick="togglePin('${d.key}', ${!!d.pinnedAt})"><i class="fa-solid fa-thumbtack"></i></button>
+                        <button class="btn-act btn-pin ${pinned ? 'active' : ''}" title="${pinned ? 'Lepas Centang/Pin' : 'Centang & Pin'}" onclick="togglePin('${d.key}', ${pinned})"><i class="fa-solid fa-check"></i></button>
                         <button class="btn-act btn-edit" onclick="editCard('${d.key}')"><i class="fa-solid fa-pen"></i></button>
                         <button class="btn-act btn-del" onclick="deleteCard('${d.key}')"><i class="fa-solid fa-trash"></i></button>
                     </div>`;
@@ -733,18 +785,26 @@
 
         function saveCard() {
             const key = document.getElementById('form-key').value;
-            const orderVal = document.getElementById('form-order').value;
+            const rawOrder = document.getElementById('form-order').value.trim();
+            const orderNum = (rawOrder !== '' && !isNaN(Number(rawOrder))) ? Number(rawOrder) : null;
+
             const data = {
-                title: document.getElementById('form-name').value,
-                url: document.getElementById('form-url').value,
-                order: orderVal ? parseInt(orderVal) : null,
+                title: document.getElementById('form-name').value.trim().toUpperCase(),
+                url: document.getElementById('form-url').value.trim(),
+                orderNum: orderNum,
+                order: null, // bersihkan field lama agar sinkron dengan kode pertama
                 price: document.getElementById('form-price').value,
-                status: document.getElementById('form-status').value,
+                status: document.getElementById('form-status').value.trim().toUpperCase(),
                 updatedAt: Date.now()
             };
             if(!data.title || !data.url) return customAlert("Gagal", "Judul dan URL wajib diisi!", "danger");
-            if(key) db.ref('linkshopee/'+key).update(data);
-            else { data.createdAt = Date.now(); db.ref('linkshopee').push(data); }
+            if(key) {
+                db.ref('linkshopee/' + key).update(data);
+            } else { 
+                data.isPinned = false;
+                data.createdAt = Date.now(); 
+                db.ref('linkshopee').push(data); 
+            }
             closeModal('modal-form');
         }
 
@@ -772,23 +832,29 @@
         function editCard(key) {
             const data = dbShopee[key];
             if(!data) return;
+            const orderVal = getOrderNum(data);
+
             document.getElementById('form-key').value = key;
             document.getElementById('form-name').value = data.title || '';
             document.getElementById('form-url').value = data.url || '';
-            document.getElementById('form-order').value = data.order || '';
+            document.getElementById('form-order').value = orderVal !== null ? orderVal : '';
             document.getElementById('form-price').value = data.price || '';
             document.getElementById('form-status').value = data.status || '';
             document.getElementById('form-title').innerText = 'Edit Link';
             document.getElementById('modal-form').classList.add('active');
         }
 
-        function togglePin(key, isPinned) { 
-            db.ref('linkshopee/'+key).update({ pinnedAt: isPinned ? null : Date.now() }); 
+        function togglePin(key, currentPinStatus) { 
+            db.ref('linkshopee/' + key).update({ 
+                isPinned: !currentPinStatus, 
+                pinnedAt: null, // bersihkan field lama agar sinkron dengan kode pertama
+                updatedAt: Date.now() 
+            }); 
         }
 
         async function deleteCard(key) { 
             const confirm = await customAlert("Hapus Kartu", "Yakin ingin menghapus link ini secara permanen?", "confirm");
-            if(confirm) db.ref('linkshopee/'+key).remove(); 
+            if(confirm) db.ref('linkshopee/' + key).remove(); 
         }
 
         // ==========================================
