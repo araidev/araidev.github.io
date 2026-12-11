@@ -14,50 +14,88 @@ db.ref('linkshopee').on('value', snap => {
     renderShopee(); 
 });
 
-export function formatRupiah(el) {
-    let angka = el.value.replace(/[^,\d]/g, '').toString(); 
-    let split = angka.split(','); 
-    let sisa = split[0].length % 3;
-    let rupiah = split[0].substr(0, sisa); 
-    let ribuan = split[0].substr(sisa).match(/\d{3}/gi);
-    if (ribuan) { rupiah += (sisa ? '.' : '') + ribuan.join('.'); }
-    el.value = rupiah ? 'Rp ' + rupiah : '';
+// Dinonaktifkan karena kolom harga kini digunakan untuk teks biasa / cadangan link
+export function formatRupiah(el) {}
+window.formatRupiah = formatRupiah;
+
+// Mengubah kolom harga (#shopee-price) menjadi textarea agar mendukung Enter untuk cadangan link
+function ensurePriceTextarea() {
+    let priceEl = document.getElementById('shopee-price');
+    if (!priceEl) return null;
+
+    if (priceEl.tagName.toLowerCase() !== 'textarea') {
+        const textarea = document.createElement('textarea');
+        textarea.id = 'shopee-price';
+        textarea.className = priceEl.className;
+        textarea.style.cssText = priceEl.style.cssText;
+        textarea.style.height = '80px';
+        textarea.style.resize = 'vertical';
+        textarea.style.textAlign = 'left';
+        textarea.placeholder = 'Cadangan Link (Opsional, pisahkan dengan Enter)';
+        textarea.value = priceEl.value || '';
+        priceEl.parentNode.replaceChild(textarea, priceEl);
+        priceEl = textarea;
+    } else {
+        priceEl.removeAttribute('onkeyup');
+        priceEl.removeAttribute('oninput');
+        priceEl.placeholder = 'Cadangan Link (Opsional, pisahkan dengan Enter)';
+    }
+    return priceEl;
 }
 
-// Memastikan kolom input urutan tersedia di modal meskipun HTML belum diubah
-function ensureOrderInput() {
+// Memastikan kolom nomor urut (#shopee-order) berada tepat di atas kolom harga/cadangan link (#shopee-price)
+function ensureOrderInput(priceEl = document.getElementById('shopee-price')) {
     let orderInput = document.getElementById('shopee-order');
+    const refEl = priceEl || document.getElementById('shopee-desc');
+    if (!refEl || !refEl.parentNode) return orderInput;
+
     if (!orderInput) {
-        const descInput = document.getElementById('shopee-desc');
-        if (descInput && descInput.parentNode) {
-            orderInput = document.createElement('input');
-            orderInput.type = 'number';
-            orderInput.id = 'shopee-order';
-            orderInput.min = '1';
-            orderInput.placeholder = 'Nomor Urutan Tetap (Opsional: 1, 2, 3...)';
-            orderInput.className = descInput.className;
-            orderInput.style.cssText = descInput.style.cssText;
-            descInput.parentNode.insertBefore(orderInput, descInput.nextSibling);
-        }
+        orderInput = document.createElement('input');
+        orderInput.type = 'number';
+        orderInput.id = 'shopee-order';
+        orderInput.min = '1';
+        orderInput.placeholder = 'Nomor Urutan Tetap (Opsional: 1, 2, 3...)';
+        const styleSource = document.getElementById('shopee-desc') || refEl;
+        orderInput.className = styleSource.className;
+        orderInput.style.cssText = styleSource.style.cssText;
+        orderInput.style.height = '';
+        refEl.parentNode.insertBefore(orderInput, refEl);
+    } else if (priceEl && orderInput.nextElementSibling !== priceEl) {
+        priceEl.parentNode.insertBefore(orderInput, priceEl);
     }
     return orderInput;
 }
 
-function hasValidOrder(item) {
-    return item.orderNum !== null && item.orderNum !== undefined && item.orderNum !== '' && !isNaN(Number(item.orderNum));
+function getOrderNum(item) {
+    if (item.orderNum !== null && item.orderNum !== undefined && item.orderNum !== '' && !isNaN(Number(item.orderNum))) {
+        return Number(item.orderNum);
+    }
+    if (item.order !== null && item.order !== undefined && item.order !== '' && !isNaN(Number(item.order))) {
+        return Number(item.order);
+    }
+    return null;
+}
+
+function isCardPinned(item) {
+    if (typeof item.isPinned === 'boolean') return item.isPinned;
+    return !!item.pinnedAt;
 }
 
 export function openShopeeModal(key = null) {
     document.getElementById('shopee-edit-key').value = key || "";
     
     const urlInput = document.getElementById('shopee-url');
-    const priceInput = document.getElementById('shopee-price');
+    const priceInput = ensurePriceTextarea();
     const descInput = document.getElementById('shopee-desc');
+    const orderInput = ensureOrderInput(priceInput);
     const modalTitle = document.getElementById('modal-shopee-title');
 
-    priceInput.style.display = "block";
-    descInput.style.display = "block";
-    const orderInput = ensureOrderInput();
+    if (priceInput) {
+        priceInput.style.display = "block";
+        priceInput.style.height = "80px";
+        priceInput.placeholder = "Cadangan Link (Opsional, pisahkan dengan Enter)";
+    }
+    if (descInput) descInput.style.display = "block";
     if (orderInput) orderInput.style.display = "block";
 
     urlInput.style.height = "60px"; 
@@ -66,8 +104,8 @@ export function openShopeeModal(key = null) {
 
     if (key === 'ID_RANDOM_LOCKED') {
         modalTitle.innerText = "Edit Daftar Link Acak";
-        priceInput.style.display = "none";
-        descInput.style.display = "none";
+        if (priceInput) priceInput.style.display = "none";
+        if (descInput) descInput.style.display = "none";
         if (orderInput) orderInput.style.display = "none";
         urlInput.style.height = "300px"; 
         urlInput.placeholder = ""; 
@@ -76,18 +114,18 @@ export function openShopeeModal(key = null) {
     }
 
     if (key && shopeeDataCache[key]) {
-        document.getElementById('shopee-title').value = shopeeDataCache[key].title || "";
-        document.getElementById('shopee-url').value = shopeeDataCache[key].url || "";
-        document.getElementById('shopee-price').value = shopeeDataCache[key].price || "";
-        document.getElementById('shopee-desc').value = shopeeDataCache[key].desc || "";
-        if (orderInput) {
-            orderInput.value = hasValidOrder(shopeeDataCache[key]) ? shopeeDataCache[key].orderNum : "";
-        }
+        const item = shopeeDataCache[key];
+        const orderVal = getOrderNum(item);
+        document.getElementById('shopee-title').value = item.title || "";
+        document.getElementById('shopee-url').value = item.url || "";
+        if (priceInput) priceInput.value = item.price || "";
+        if (descInput) descInput.value = item.desc || "";
+        if (orderInput) orderInput.value = orderVal !== null ? orderVal : "";
     } else {
         document.getElementById('shopee-title').value = "";
         document.getElementById('shopee-url').value = "";
-        document.getElementById('shopee-price').value = "";
-        document.getElementById('shopee-desc').value = "";
+        if (priceInput) priceInput.value = "";
+        if (descInput) descInput.value = "";
         if (orderInput) orderInput.value = "";
     }
     
@@ -104,7 +142,8 @@ export function saveShopee() {
     const key = document.getElementById('shopee-edit-key').value;
     let rawTitle = document.getElementById('shopee-title').value.trim(); 
     const u = document.getElementById('shopee-url').value.trim();
-    const p = document.getElementById('shopee-price').value; 
+    const priceInput = document.getElementById('shopee-price');
+    const p = priceInput ? priceInput.value.trim() : ""; 
     const d = document.getElementById('shopee-desc').value.trim(); 
     const orderInput = document.getElementById('shopee-order');
     const rawOrder = orderInput ? orderInput.value.trim() : "";
@@ -119,6 +158,7 @@ export function saveShopee() {
         price: p, 
         desc: d, 
         orderNum: orderNum,
+        order: null,
         updatedAt: Date.now() 
     };
     
@@ -150,13 +190,17 @@ export async function deleteShopee(key) {
 window.deleteShopee = deleteShopee;
 
 export function togglePinShopee(key, currentPinStatus) {
-    db.ref('linkshopee/' + key).update({ isPinned: !currentPinStatus, updatedAt: Date.now() });
+    db.ref('linkshopee/' + key).update({ 
+        isPinned: !currentPinStatus, 
+        pinnedAt: null,
+        updatedAt: Date.now() 
+    });
 }
 window.togglePinShopee = togglePinShopee;
 
 function getPriorityGroup(item) {
-    const hasNum = hasValidOrder(item);
-    const isPinned = !!item.isPinned;
+    const hasNum = getOrderNum(item) !== null;
+    const isPinned = isCardPinned(item);
 
     if (hasNum && isPinned) return 1;   // Kelompok 1: Berisi angka + dicentang (pin)
     if (hasNum && !isPinned) return 2;  // Kelompok 2: Berisi angka saja
@@ -205,8 +249,8 @@ function renderShopee() {
 
         // Kelompok 1 & 2 (memiliki nomor urutan)
         if (groupA === 1 || groupA === 2) {
-            const numA = Number(a.orderNum);
-            const numB = Number(b.orderNum);
+            const numA = getOrderNum(a);
+            const numB = getOrderNum(b);
             if (numA !== numB) return numA - numB;
 
             // Jika angka sama, dahulukan yang paling lama dimasukkan
@@ -230,19 +274,20 @@ function renderShopee() {
 
     orderedShopee.forEach((data) => {
         const wrapper = document.createElement('div');
-        const isPinned = !!data.isPinned;
-        const hasNum = hasValidOrder(data);
+        const isPinned = isCardPinned(data);
+        const orderVal = getOrderNum(data);
+        const hasNum = orderVal !== null;
 
         // Warna kartu berubah hijau saat dicentang (pin)
         let bgStyle = isPinned ? 'background:#e8f8ec;' : 'background:#fff;';
         let borderStyle = isPinned ? 'border:1px solid #28a745;' : 'border:1px solid #e4e6eb;';
         wrapper.style.cssText = `display:flex; align-items:center; ${bgStyle} ${borderStyle} border-radius:10px; padding:12px; margin-bottom:10px; box-shadow:0 2px 4px rgba(0,0,0,0.02); transition:all 0.2s; flex-shrink:0;`;
         
-        let pr = data.price ? `<span style="background:#e7f3ff; color:#1877f2; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:800;">${data.price}</span>` : '';
+        // Kolom price (cadangan link) tidak ditampilkan di kartu menu
         let dsc = data.desc ? `<span style="background:#f0f2f5; color:#65676b; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:700;">${data.desc}</span>` : '';
-        let tagsHTML = (dsc || pr) ? `<div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;">${dsc}${pr}</div>` : '';
+        let tagsHTML = dsc ? `<div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;">${dsc}</div>` : '';
 
-        let orderBadge = hasNum ? `<span style="background:${isPinned ? '#28a745' : '#1877f2'}; color:#fff; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:800; margin-right:6px;">#${data.orderNum}</span>` : '';
+        let orderBadge = hasNum ? `<span style="background:${isPinned ? '#28a745' : '#1877f2'}; color:#fff; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:800; margin-right:6px;">#${orderVal}</span>` : '';
         let checkIconTitle = isPinned ? `<i class="fa-solid fa-check" style="color:#28a745; margin-right:6px; font-size:13px;"></i>` : '';
 
         let adminBtns = isAdmin ? `
@@ -309,6 +354,9 @@ export async function actionRandomLink(event, key, action = 'open', btnElement =
 window.actionRandomLink = actionRandomLink;
 
 document.addEventListener('DOMContentLoaded', () => {
+    const priceEl = ensurePriceTextarea();
+    ensureOrderInput(priceEl);
+
     const shopeeTitleInput = document.getElementById('shopee-title');
     if (shopeeTitleInput) shopeeTitleInput.addEventListener('input', function() { this.value = this.value.toUpperCase(); });
     const formModal = document.getElementById('modal-shopee-form');
