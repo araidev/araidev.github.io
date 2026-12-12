@@ -7,9 +7,9 @@ let currentCountCallback = null;
 let editingTrashKey = null;
 
 const ORIGIN_COLOR_MAP = {
-    red: { label: 'MERAH', bg: '#e41e3f', color: '#fff' },
-    blue: { label: 'BIRU', bg: '#1877f2', color: '#fff' },
-    purple: { label: 'UNGU', bg: '#8e24aa', color: '#fff' }
+    red: { label: 'MERAH', textColor: '#e41e3f' },
+    blue: { label: 'BIRU', textColor: '#1877f2' },
+    purple: { label: 'UNGU', textColor: '#8e24aa' }
 };
 
 function getActiveLayer() {
@@ -184,7 +184,7 @@ window.resetTrashCount = function() {
     db.ref(`trash_count/${activeLayer}`).set(0);
 };
 
-// Membuat modal Edit & Restore Riwayat secara dinamis (tanpa perlu ubah HTML)
+// Membuat modal Edit & Restore Riwayat secara dinamis
 function ensureTrashEditModal() {
     let modal = document.getElementById('modal-trash-edit');
     if (modal) return modal;
@@ -296,7 +296,6 @@ window.restoreTrashCard = async function() {
     const source = key ? trashCache[key] : null;
     if (!key || !source) return;
 
-    // Tutup modal edit lebih dulu agar tidak menutupi pop-up konfirmasi showModal
     window.closeTrashEditModal();
 
     if (await showModal("Restore Kartu", "Kembalikan kartu ini ke Menu Utama dalam kondisi Normal?", "info")) {
@@ -384,13 +383,10 @@ function renderTrash() {
         const wrapper = document.createElement('div');
         wrapper.style.cssText = `display:flex; align-items:center; background:${bg}; ${border} border-radius:10px; padding:12px; margin-bottom:10px; box-shadow:0 2px 4px rgba(0,0,0,0.02); flex-shrink:0;`;
 
-        const originBadge = originCfg
-            ? `<span style="background:${originCfg.bg}; color:${originCfg.color}; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:800; letter-spacing:0.3px;">${originCfg.label}</span>`
-            : '';
         const pr = data.price ? `<span style="background:#e7f3ff; color:#1877f2; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:800;">${escapeHTML(data.price)}</span>` : '';
         const dsc = data.desc ? `<span style="background:rgba(0,0,0,0.07); color:#52565a; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:700;">${escapeHTML(data.desc)}</span>` : '';
-        const tagsHTML = (originBadge || dsc || pr)
-            ? `<div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap; align-items:center;">${originBadge}${dsc}${pr}</div>`
+        const tagsHTML = (dsc || pr)
+            ? `<div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap; align-items:center;">${dsc}${pr}</div>`
             : '';
 
         const urlHTML = data.url ? `
@@ -402,6 +398,9 @@ function renderTrash() {
         const delDate = new Date(data.deletedAt).toLocaleString('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit'});
         const statusPrefix = (isGray && data.isBlocked) ? 'Diblokir' : 'Dihapus';
         const expiredLabel = (!isGray && isExpired) ? ' (> 24 Jam)' : '';
+        const originLabelInline = originCfg
+            ? `<span style="color:${originCfg.textColor}; font-weight:800;">${originCfg.label}</span>`
+            : '';
 
         wrapper.innerHTML = `
             <div style="flex:1; overflow:hidden;">
@@ -410,8 +409,8 @@ function renderTrash() {
                 </div>
                 ${tagsHTML}
                 ${urlHTML}
-                <div style="font-size:9px; color:${dateColor}; font-weight:bold; margin-top:6px;">
-                    ${statusPrefix}: ${delDate}${expiredLabel}
+                <div style="font-size:9px; color:${dateColor}; font-weight:bold; margin-top:6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    ${originLabelInline}<span>${statusPrefix}: ${delDate}${expiredLabel}</span>
                 </div>
             </div>
             
