@@ -3,6 +3,40 @@ import { showModal, closeModal } from './ui.js';
 
 let shopeeDataCache = {}; 
 let userAdmin = null;
+let openSubmenuKey = null;
+
+const COLOR_STATUS_CONFIG = {
+    red: {
+        label: 'MERAH',
+        priority: 1,
+        bg: '#fdeaea',
+        border: '#e41e3f',
+        accent: '#e41e3f',
+        text: '#b71c1c',
+        copyBg: '#fad2d6',
+        copyColor: '#b71c1c'
+    },
+    blue: {
+        label: 'BIRU',
+        priority: 2,
+        bg: '#e7f3ff',
+        border: '#1877f2',
+        accent: '#1877f2',
+        text: '#0d47a1',
+        copyBg: '#cfe4fc',
+        copyColor: '#0d47a1'
+    },
+    purple: {
+        label: 'UNGU',
+        priority: 3,
+        bg: '#f3e8ff',
+        border: '#8e24aa',
+        accent: '#8e24aa',
+        text: '#6a1b9a',
+        copyBg: '#e5d0ff',
+        copyColor: '#6a1b9a'
+    }
+};
 
 window.addEventListener('authStateChanged', (e) => { 
     userAdmin = e.detail; 
@@ -17,6 +51,26 @@ db.ref('linkshopee').on('value', snap => {
 // Dinonaktifkan karena kolom harga kini digunakan untuk teks biasa / cadangan link
 export function formatRupiah(el) {}
 window.formatRupiah = formatRupiah;
+
+function escapeHTML(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function escapeJSAttr(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '&quot;')
+        .replace(/\r/g, '')
+        .replace(/\n/g, '\\n');
+}
 
 // Mengubah kolom harga (#shopee-price) menjadi textarea agar mendukung Enter untuk cadangan link
 function ensurePriceTextarea() {
@@ -76,12 +130,35 @@ function getOrderNum(item) {
     return null;
 }
 
+function getColorStatus(item) {
+    if (!item || !item.colorStatus) return null;
+    return COLOR_STATUS_CONFIG[item.colorStatus] ? item.colorStatus : null;
+}
+
 function isCardPinned(item) {
+    if (getColorStatus(item)) return false;
     if (typeof item.isPinned === 'boolean') return item.isPinned;
     return !!item.pinnedAt;
 }
 
+function getActiveColorOwners() {
+    const owners = { red: null, blue: null, purple: null };
+    Object.keys(shopeeDataCache).forEach(k => {
+        if (k === 'ID_RANDOM_LOCKED') return;
+        const c = getColorStatus(shopeeDataCache[k]);
+        if (c && !owners[c]) owners[c] = k;
+    });
+    return owners;
+}
+
+function closeShopeeSubmenu() {
+    const existing = document.getElementById('shopee-action-submenu');
+    if (existing) existing.remove();
+    openSubmenuKey = null;
+}
+
 export function openShopeeModal(key = null) {
+    closeShopeeSubmenu();
     document.getElementById('shopee-edit-key').value = key || "";
     
     const urlInput = document.getElementById('shopee-url');
@@ -166,18 +243,27 @@ export function saveShopee() {
         db.ref('linkshopee/' + key).update(data).then(() => closeModal('modal-shopee-form'));
     } else {
         data.isPinned = false;
+        data.colorStatus = null;
         data.createdAt = Date.now();
         db.ref('linkshopee').push(data).then(() => closeModal('modal-shopee-form'));
     }
 }
 window.saveShopee = saveShopee;
 
-// PINDAH KE PENGINGAT BILA DIHAPUS
+// PINDAH KE RIWAYAT / PENGINGAT BILA DIHAPUS
 export async function deleteShopee(key) { 
+    closeShopeeSubmenu();
     if (await showModal("Hapus Link", "Pindahkan kartu ini ke Pengingat?", "danger")) {
-        const itemToTrash = shopeeDataCache[key];
-        if (itemToTrash) {
-            itemToTrash.deletedAt = Date.now();
+        const sourceItem = shopeeDataCache[key];
+        if (sourceItem) {
+            const wasChecked = isCardPinned(sourceItem);
+            const itemToTrash = {
+                ...sourceItem,
+                deletedAt: Date.now(),
+                wasChecked: wasChecked,
+                isGrayHistory: !wasChecked,
+                isBlocked: false
+            };
             try {
                 await db.ref('shopee_trash/' + key).set(itemToTrash);
                 await db.ref('linkshopee/' + key).remove();
@@ -189,26 +275,259 @@ export async function deleteShopee(key) {
 }
 window.deleteShopee = deleteShopee;
 
+export async function blockShopeeCard(key) {
+    closeShopeeSubmenu();
+    const sourceItem = shopeeDataCache[key];
+    if (!sourceItem) return;
+
+    const currentColor = getColorStatus(sourceItem);
+    if (!currentColor) {
+        await showModal("Tidak Dapat Diblokir", "Menu Blokir hanya aktif saat kartu dalam kondisi MERAH, BIRU, atau UNGU.", "alert");
+        return;
+    }
+
+    if (await showModal("Blokir Kartu", "Yakin ingin memblokir kartu ini dan memindahkannya ke Riwayat?", "danger")) {
+        const itemToTrash = {
+            ...sourceItem,
+            deletedAt: Date.now(),
+            wasChecked: false,
+            isGrayHistory: true,
+            isBlocked: true
+        };
+        try {
+            await db.ref('shopee_trash/' + key).set(itemToTrash);
+            await db.ref('linkshopee/' + key).remove();
+        } catch(e) {
+            console.error(e);
+        }
+    }
+}
+window.blockShopeeCard = blockShopeeCard;
+
+export async function setShopeeStatus(key, status) {
+    closeShopeeSubmenu();
+    const item = shopeeDataCache[key];
+    if (!item) return;
+
+    const currentColor = getColorStatus(item);
+    const activeOwners = getActiveColorOwners();
+
+    if (status === 'checked') {
+        db.ref('linkshopee/' + key).update({
+            isPinned: true,
+            pinnedAt: null,
+            colorStatus: null,
+            updatedAt: Date.now()
+        });
+        return;
+    }
+
+    if (status === 'normal') {
+        db.ref('linkshopee/' + key).update({
+            isPinned: false,
+            pinnedAt: null,
+            colorStatus: null,
+            updatedAt: Date.now()
+        });
+        return;
+    }
+
+    if (COLOR_STATUS_CONFIG[status]) {
+        // Kartu yang sedang aktif warna tertentu tidak bisa langsung pindah ke warna lain
+        if (currentColor) {
+            if (currentColor !== status) {
+                await showModal("Status Terkunci", `Kartu ini sedang dalam kondisi ${COLOR_STATUS_CONFIG[currentColor].label}. Ubah ke Normal atau Ceklist terlebih dahulu.`, "alert");
+            }
+            return;
+        }
+
+        // Warna yang sedang dipakai kartu lain tidak dapat dipilih
+        if (activeOwners[status] && activeOwners[status] !== key) {
+            await showModal("Warna Sedang Aktif", `Sudah ada kartu lain dengan status ${COLOR_STATUS_CONFIG[status].label}. Nonaktifkan kartu tersebut terlebih dahulu.`, "alert");
+            return;
+        }
+
+        db.ref('linkshopee/' + key).update({
+            isPinned: false,
+            pinnedAt: null,
+            colorStatus: status,
+            updatedAt: Date.now()
+        });
+    }
+}
+window.setShopeeStatus = setShopeeStatus;
+
+// Dipertahankan untuk kompatibilitas bila dipanggil dari modul lain
 export function togglePinShopee(key, currentPinStatus) {
-    db.ref('linkshopee/' + key).update({ 
-        isPinned: !currentPinStatus, 
-        pinnedAt: null,
-        updatedAt: Date.now() 
-    });
+    setShopeeStatus(key, currentPinStatus ? 'normal' : 'checked');
 }
 window.togglePinShopee = togglePinShopee;
 
+export function toggleShopeeSubmenu(event, key, btnElement) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (openSubmenuKey === key) {
+        closeShopeeSubmenu();
+        return;
+    }
+
+    closeShopeeSubmenu();
+
+    const item = shopeeDataCache[key];
+    if (!item) return;
+
+    const currentColor = getColorStatus(item);
+    const isChecked = isCardPinned(item);
+    const isNormal = !currentColor && !isChecked;
+    const activeOwners = getActiveColorOwners();
+
+    const menu = document.createElement('div');
+    menu.id = 'shopee-action-submenu';
+    menu.style.cssText = 'position:fixed; z-index:9999; min-width:175px; background:#fff; border:1px solid #dcdfe6; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.16); padding:6px; display:flex; flex-direction:column; gap:2px;';
+
+    const canSelectColor = (colorKey) => {
+        if (currentColor) return false;
+        if (activeOwners[colorKey] && activeOwners[colorKey] !== key) return false;
+        return true;
+    };
+
+    const options = [
+        {
+            id: 'checked',
+            label: 'Ceklist',
+            icon: '<i class="fa-solid fa-check" style="color:#28a745; width:16px; text-align:center;"></i>',
+            active: isChecked,
+            disabled: false,
+            textColor: '#1c1e21',
+            onClick: () => setShopeeStatus(key, 'checked')
+        },
+        {
+            id: 'red',
+            label: 'Merah',
+            icon: '<span style="width:12px; height:12px; border-radius:50%; background:#e41e3f; display:inline-block; margin:0 2px;"></span>',
+            active: currentColor === 'red',
+            disabled: !canSelectColor('red'),
+            textColor: '#b71c1c',
+            onClick: () => setShopeeStatus(key, 'red')
+        },
+        {
+            id: 'blue',
+            label: 'Biru',
+            icon: '<span style="width:12px; height:12px; border-radius:50%; background:#1877f2; display:inline-block; margin:0 2px;"></span>',
+            active: currentColor === 'blue',
+            disabled: !canSelectColor('blue'),
+            textColor: '#0d47a1',
+            onClick: () => setShopeeStatus(key, 'blue')
+        },
+        {
+            id: 'purple',
+            label: 'Ungu',
+            icon: '<span style="width:12px; height:12px; border-radius:50%; background:#8e24aa; display:inline-block; margin:0 2px;"></span>',
+            active: currentColor === 'purple',
+            disabled: !canSelectColor('purple'),
+            textColor: '#6a1b9a',
+            onClick: () => setShopeeStatus(key, 'purple')
+        },
+        {
+            id: 'block',
+            label: 'Blokir',
+            icon: '<i class="fa-solid fa-ban" style="color:#5f6368; width:16px; text-align:center;"></i>',
+            active: false,
+            disabled: !currentColor,
+            textColor: '#3c4043',
+            dividerTop: true,
+            onClick: () => blockShopeeCard(key)
+        },
+        {
+            id: 'normal',
+            label: 'Normal',
+            icon: '<i class="fa-solid fa-rotate-left" style="color:#65676b; width:16px; text-align:center;"></i>',
+            active: isNormal,
+            disabled: false,
+            textColor: '#1c1e21',
+            onClick: () => setShopeeStatus(key, 'normal')
+        }
+    ];
+
+    options.forEach(opt => {
+        if (opt.dividerTop) {
+            const divider = document.createElement('div');
+            divider.style.cssText = 'height:1px; background:#ebedf0; margin:3px 4px;';
+            menu.appendChild(divider);
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = opt.disabled;
+
+        const bgActive = opt.active ? '#f0f2f5' : 'transparent';
+        const opacity = opt.disabled && !opt.active ? '0.4' : '1';
+        const cursor = opt.disabled ? 'not-allowed' : 'pointer';
+
+        btn.style.cssText = `display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; padding:8px 10px; border:none; border-radius:7px; background:${bgActive}; color:${opt.textColor}; font-size:13px; font-weight:700; text-align:left; cursor:${cursor}; opacity:${opacity};`;
+
+        const rightIndicator = opt.active
+            ? '<i class="fa-solid fa-circle-check" style="font-size:11px; color:#28a745;"></i>'
+            : (opt.disabled ? '<i class="fa-solid fa-lock" style="font-size:10px; color:#8a8d91;"></i>' : '');
+
+        btn.innerHTML = `
+            <span style="display:flex; align-items:center; gap:8px;">
+                ${opt.icon}
+                <span>${opt.label}</span>
+            </span>
+            ${rightIndicator}
+        `;
+
+        if (!opt.disabled) {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                opt.onClick();
+            });
+        }
+
+        menu.appendChild(btn);
+    });
+
+    menu.addEventListener('click', (e) => e.stopPropagation());
+    document.body.appendChild(menu);
+    openSubmenuKey = key;
+
+    // Posisikan submenu agar tidak terpotong layar
+    const rect = btnElement.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    let left = rect.right - menuRect.width;
+    if (left < 10) left = 10;
+    if (left + menuRect.width > window.innerWidth - 10) {
+        left = window.innerWidth - menuRect.width - 10;
+    }
+
+    let top = rect.bottom + 6;
+    if (top + menuRect.height > window.innerHeight - 10) {
+        top = rect.top - menuRect.height - 6;
+    }
+    if (top < 10) top = 10;
+
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+}
+window.toggleShopeeSubmenu = toggleShopeeSubmenu;
+
 function getPriorityGroup(item) {
+    const color = getColorStatus(item);
+    if (color) return 0; // Paling atas (di bawah Kartu Link Acak), mengabaikan kondisi lain
+
     const hasNum = getOrderNum(item) !== null;
     const isPinned = isCardPinned(item);
 
-    if (hasNum && isPinned) return 1;   // Kelompok 1: Berisi angka + dicentang (pin)
+    if (hasNum && isPinned) return 1;   // Kelompok 1: Berisi angka + ceklist
     if (hasNum && !isPinned) return 2;  // Kelompok 2: Berisi angka saja
-    if (!hasNum && isPinned) return 3;  // Kelompok 3: Tanpa angka + dicentang (pin)
-    return 4;                           // Kelompok 4: Tanpa angka + tidak dicentang
+    if (!hasNum && isPinned) return 3;  // Kelompok 3: Tanpa angka + ceklist
+    return 4;                           // Kelompok 4: Tanpa angka + tidak ceklist
 }
 
 function renderShopee() {
+    closeShopeeSubmenu();
     const container = document.getElementById('shopee-container'); 
     if (!container) return;
     
@@ -227,7 +546,7 @@ function renderShopee() {
                     <i class="fa-regular fa-copy"></i>
                 </button>
                 <div onclick="actionRandomLink(event, 'ID_RANDOM_LOCKED', 'open')" style="flex:1; cursor:pointer; overflow:hidden;">
-                    <div style="font-weight:800; color:#1c1e21; font-size:14px; display:flex; align-items:center;"><i class="fa-solid fa-lock" style="color:#f1c40f; margin-right:6px; font-size:12px;"></i> ${randomCardData.title}</div>
+                    <div style="font-weight:800; color:#1c1e21; font-size:14px; display:flex; align-items:center;"><i class="fa-solid fa-lock" style="color:#f1c40f; margin-right:6px; font-size:12px;"></i> ${escapeHTML(randomCardData.title)}</div>
                     <div style="font-size:11px; color:#8a8d91; margin-top:3px;">Sistem Daftar Link Acak</div>
                 </div>
                 ${adminBtns}
@@ -247,6 +566,13 @@ function renderShopee() {
         const groupB = getPriorityGroup(b);
         if (groupA !== groupB) return groupA - groupB;
 
+        // Kelompok 0: Status warna tetap berurutan MERAH -> BIRU -> UNGU
+        if (groupA === 0) {
+            const pA = COLOR_STATUS_CONFIG[getColorStatus(a)].priority;
+            const pB = COLOR_STATUS_CONFIG[getColorStatus(b)].priority;
+            if (pA !== pB) return pA - pB;
+        }
+
         // Kelompok 1 & 2 (memiliki nomor urutan)
         if (groupA === 1 || groupA === 2) {
             const numA = getOrderNum(a);
@@ -260,9 +586,9 @@ function renderShopee() {
                 return a.createdAt - b.createdAt;
             }
             if (hasCreatedA !== hasCreatedB) {
-                return hasCreatedA ? 1 : -1; // Data lama tanpa createdAt lebih dulu
+                return hasCreatedA ? 1 : -1;
             }
-            return a.key.localeCompare(b.key); // Push key Firebase terlama lebih dulu
+            return a.key.localeCompare(b.key);
         }
 
         // Kelompok 3 & 4 (tanpa nomor urutan, mengikuti urutan bawaan)
@@ -274,40 +600,81 @@ function renderShopee() {
 
     orderedShopee.forEach((data) => {
         const wrapper = document.createElement('div');
+        const colorKey = getColorStatus(data);
+        const colorCfg = colorKey ? COLOR_STATUS_CONFIG[colorKey] : null;
         const isPinned = isCardPinned(data);
         const orderVal = getOrderNum(data);
         const hasNum = orderVal !== null;
 
-        // Warna kartu berubah hijau saat dicentang (pin)
-        let bgStyle = isPinned ? 'background:#e8f8ec;' : 'background:#fff;';
-        let borderStyle = isPinned ? 'border:1px solid #28a745;' : 'border:1px solid #e4e6eb;';
+        let bgStyle = 'background:#fff;';
+        let borderStyle = 'border:1px solid #e4e6eb;';
+        let copyBtnBg = '#f0f2f5';
+        let copyBtnColor = '#65676b';
+        let menuBtnBg = '#f0f2f5';
+        let menuBtnColor = '#65676b';
+
+        if (colorCfg) {
+            bgStyle = `background:${colorCfg.bg};`;
+            borderStyle = `border:1px solid ${colorCfg.border};`;
+            copyBtnBg = colorCfg.copyBg;
+            copyBtnColor = colorCfg.copyColor;
+            menuBtnBg = colorCfg.accent;
+            menuBtnColor = '#fff';
+        } else if (isPinned) {
+            bgStyle = 'background:#e8f8ec;';
+            borderStyle = 'border:1px solid #28a745;';
+            copyBtnBg = '#d4f1dc';
+            copyBtnColor = '#1e7e34';
+            menuBtnBg = '#28a745';
+            menuBtnColor = '#fff';
+        }
+
         wrapper.style.cssText = `display:flex; align-items:center; ${bgStyle} ${borderStyle} border-radius:10px; padding:12px; margin-bottom:10px; box-shadow:0 2px 4px rgba(0,0,0,0.02); transition:all 0.2s; flex-shrink:0;`;
         
-        // Kolom price (cadangan link) tidak ditampilkan di kartu menu
-        let dsc = data.desc ? `<span style="background:#f0f2f5; color:#65676b; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:700;">${data.desc}</span>` : '';
-        let tagsHTML = dsc ? `<div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;">${dsc}</div>` : '';
+        const safeUrlAttr = escapeJSAttr(data.url || '');
+        const safeTitle = escapeHTML(data.title || '');
+        const safeDesc = escapeHTML(data.desc || '');
 
-        let orderBadge = hasNum ? `<span style="background:${isPinned ? '#28a745' : '#1877f2'}; color:#fff; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:800; margin-right:6px;">#${orderVal}</span>` : '';
-        let checkIconTitle = isPinned ? `<i class="fa-solid fa-check" style="color:#28a745; margin-right:6px; font-size:13px;"></i>` : '';
+        let contentHTML = '';
+        if (colorCfg) {
+            // Saat MERAH / BIRU / UNGU: teks status di atas, judul asli kartu di bawahnya (bukan keterangan)
+            contentHTML = `
+                <div style="font-weight:800; color:${colorCfg.text}; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center;">
+                    <span>${colorCfg.label}</span>
+                </div>
+                <div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap; max-width:100%;">
+                    <span style="background:rgba(255,255,255,0.75); color:#1c1e21; padding:3px 7px; border-radius:4px; font-size:11px; font-weight:700; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${safeTitle}</span>
+                </div>
+            `;
+        } else {
+            let dsc = safeDesc ? `<span style="background:#f0f2f5; color:#65676b; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:700;">${safeDesc}</span>` : '';
+            let tagsHTML = dsc ? `<div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;">${dsc}</div>` : '';
+            let orderBadge = hasNum ? `<span style="background:${isPinned ? '#28a745' : '#1877f2'}; color:#fff; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:800; margin-right:6px;">#${orderVal}</span>` : '';
+            let checkIconTitle = isPinned ? `<i class="fa-solid fa-check" style="color:#28a745; margin-right:6px; font-size:13px;"></i>` : '';
+
+            contentHTML = `
+                <div style="font-weight:800; color:#1c1e21; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center;">
+                    ${orderBadge}${checkIconTitle}<span style="overflow:hidden; text-overflow:ellipsis;">${safeTitle}</span>
+                </div>
+                ${tagsHTML}
+            `;
+        }
 
         let adminBtns = isAdmin ? `
             <div style="display:flex; gap:6px; margin-left:10px;">
-                <button onclick="togglePinShopee('${data.key}', ${isPinned})" title="${isPinned ? 'Lepas Centang/Pin' : 'Centang & Pin'}" style="background:${isPinned ? '#28a745' : '#f0f2f5'}; border:none; color:${isPinned ? '#fff' : '#65676b'}; cursor:pointer; width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center;">
-                    <i class="fa-solid fa-check" style="font-size:13px;"></i>
+                <button onclick="toggleShopeeSubmenu(event, '${data.key}', this)" title="Menu Status" style="background:${menuBtnBg}; border:none; color:${menuBtnColor}; cursor:pointer; width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center;">
+                    <i class="fa-solid fa-bars" style="font-size:13px;"></i>
                 </button>
                 <button onclick="openShopeeModal('${data.key}')" style="background:#f0f2f5; border:none; color:#65676b; cursor:pointer; width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center;"><i class="fa-solid fa-pen" style="font-size:12px;"></i></button>
                 <button onclick="deleteShopee('${data.key}')" style="background:#fce8e6; border:none; color:#e41e3f; cursor:pointer; width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center;"><i class="fa-solid fa-trash" style="font-size:12px;"></i></button>
             </div>` : '';
 
         wrapper.innerHTML = `
-            <button onclick="copyShopeeLink(event, '${data.url}', this)" style="background:${isPinned ? '#d4f1dc' : '#f0f2f5'}; border:none; width:40px; height:40px; border-radius:8px; display:flex; align-items:center; justify-content:center; color:${isPinned ? '#1e7e34' : '#65676b'}; cursor:pointer; margin-right:12px; flex-shrink:0;">
+            <button onclick="copyShopeeLink(event, '${safeUrlAttr}', this)" style="background:${copyBtnBg}; border:none; width:40px; height:40px; border-radius:8px; display:flex; align-items:center; justify-content:center; color:${copyBtnColor}; cursor:pointer; margin-right:12px; flex-shrink:0;">
                 <i class="fa-regular fa-copy"></i>
             </button>
-            <div onclick="openShopeeUrl(event, '${data.url}')" style="flex:1; cursor:pointer; overflow:hidden;">
-                <div style="font-weight:800; color:#1c1e21; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center;">
-                    ${orderBadge}${checkIconTitle}<span style="overflow:hidden; text-overflow:ellipsis;">${data.title}</span>
-                </div>
-                ${tagsHTML}
+            <div onclick="openShopeeUrl(event, '${safeUrlAttr}')" style="flex:1; cursor:pointer; overflow:hidden;">
+                ${contentHTML}
             </div>
             ${adminBtns}
         `;
@@ -352,6 +719,10 @@ export async function actionRandomLink(event, key, action = 'open', btnElement =
     }
 }
 window.actionRandomLink = actionRandomLink;
+
+document.addEventListener('click', () => closeShopeeSubmenu());
+window.addEventListener('scroll', () => closeShopeeSubmenu(), true);
+window.addEventListener('resize', () => closeShopeeSubmenu());
 
 document.addEventListener('DOMContentLoaded', () => {
     const priceEl = ensurePriceTextarea();
