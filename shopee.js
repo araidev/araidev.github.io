@@ -135,6 +135,11 @@ function getColorStatus(item) {
     return COLOR_STATUS_CONFIG[item.colorStatus] ? item.colorStatus : null;
 }
 
+function getColorLabel(item) {
+    if (!item || !item.colorLabel) return null;
+    return COLOR_STATUS_CONFIG[item.colorLabel] ? item.colorLabel : null;
+}
+
 function isCardPinned(item) {
     if (getColorStatus(item)) return false;
     if (typeof item.isPinned === 'boolean') return item.isPinned;
@@ -244,26 +249,50 @@ export function saveShopee() {
     } else {
         data.isPinned = false;
         data.colorStatus = null;
+        data.colorLabel = null;
         data.createdAt = Date.now();
         db.ref('linkshopee').push(data).then(() => closeModal('modal-shopee-form'));
     }
 }
 window.saveShopee = saveShopee;
 
-// PINDAH KE RIWAYAT / PENGINGAT BILA DIHAPUS
+// PINDAH KE RIWAYAT BILA DIHAPUS
 export async function deleteShopee(key) { 
     closeShopeeSubmenu();
     if (await showModal("Hapus Link", "Pindahkan kartu ini ke Pengingat?", "danger")) {
         const sourceItem = shopeeDataCache[key];
         if (sourceItem) {
+            const currentColor = getColorStatus(sourceItem);
             const wasChecked = isCardPinned(sourceItem);
+            const checkedColorLabel = wasChecked ? getColorLabel(sourceItem) : null;
+
+            let historyStatus = 'white';
+            let originColor = null;
+
+            if (wasChecked) {
+                // Dihapus saat ceklist -> Hijau (bawa label warna jika sebelumnya dari MERAH/BIRU/UNGU)
+                historyStatus = 'green';
+                originColor = checkedColorLabel;
+            } else if (currentColor) {
+                // Dihapus saat kondisi MERAH/BIRU/UNGU -> Abu-abu + label warna asal
+                historyStatus = 'gray';
+                originColor = currentColor;
+            } else {
+                // Dihapus saat kondisi Normal -> Putih tanpa label
+                historyStatus = 'white';
+                originColor = null;
+            }
+
             const itemToTrash = {
                 ...sourceItem,
                 deletedAt: Date.now(),
-                wasChecked: wasChecked,
-                isGrayHistory: !wasChecked,
+                historyStatus: historyStatus,
+                originColor: originColor,
+                wasChecked: historyStatus === 'green',
+                isGrayHistory: historyStatus === 'gray',
                 isBlocked: false
             };
+
             try {
                 await db.ref('shopee_trash/' + key).set(itemToTrash);
                 await db.ref('linkshopee/' + key).remove();
@@ -275,6 +304,7 @@ export async function deleteShopee(key) {
 }
 window.deleteShopee = deleteShopee;
 
+// BLOKIR KARTU (HANYA AKTIF SAAT MERAH / BIRU / UNGU) -> RIWAYAT ABU-ABU + LABEL ASAL
 export async function blockShopeeCard(key) {
     closeShopeeSubmenu();
     const sourceItem = shopeeDataCache[key];
@@ -290,6 +320,8 @@ export async function blockShopeeCard(key) {
         const itemToTrash = {
             ...sourceItem,
             deletedAt: Date.now(),
+            historyStatus: 'gray',
+            originColor: currentColor,
             wasChecked: false,
             isGrayHistory: true,
             isBlocked: true
@@ -310,23 +342,29 @@ export async function setShopeeStatus(key, status) {
     if (!item) return;
 
     const currentColor = getColorStatus(item);
+    const existingLabel = getColorLabel(item);
     const activeOwners = getActiveColorOwners();
 
     if (status === 'checked') {
+        // Jika pindah dari MERAH/BIRU/UNGU ke Ceklist, simpan label warnanya & bebaskan slot warna
+        const nextLabel = currentColor || existingLabel || null;
         db.ref('linkshopee/' + key).update({
             isPinned: true,
             pinnedAt: null,
             colorStatus: null,
+            colorLabel: nextLabel,
             updatedAt: Date.now()
         });
         return;
     }
 
     if (status === 'normal') {
+        // Diubah ke Normal dari kondisi apa pun -> reset bersih
         db.ref('linkshopee/' + key).update({
             isPinned: false,
             pinnedAt: null,
             colorStatus: null,
+            colorLabel: null,
             updatedAt: Date.now()
         });
         return;
@@ -351,6 +389,7 @@ export async function setShopeeStatus(key, status) {
             isPinned: false,
             pinnedAt: null,
             colorStatus: status,
+            colorLabel: null,
             updatedAt: Date.now()
         });
     }
@@ -515,7 +554,7 @@ window.toggleShopeeSubmenu = toggleShopeeSubmenu;
 
 function getPriorityGroup(item) {
     const color = getColorStatus(item);
-    if (color) return 0; // Paling atas (di bawah Kartu Link Acak), mengabaikan kondisi lain
+    if (color) return 0; // Paling atas (tepat di bawah Kartu Link Acak)
 
     const hasNum = getOrderNum(item) !== null;
     const isPinned = isCardPinned(item);
@@ -566,7 +605,7 @@ function renderShopee() {
         const groupB = getPriorityGroup(b);
         if (groupA !== groupB) return groupA - groupB;
 
-        // Kelompok 0: Status warna tetap berurutan MERAH -> BIRU -> UNGU
+        // Kelompok 0: Status warna selalu urut MERAH -> BIRU -> UNGU
         if (groupA === 0) {
             const pA = COLOR_STATUS_CONFIG[getColorStatus(a)].priority;
             const pB = COLOR_STATUS_CONFIG[getColorStatus(b)].priority;
@@ -579,7 +618,6 @@ function renderShopee() {
             const numB = getOrderNum(b);
             if (numA !== numB) return numA - numB;
 
-            // Jika angka sama, dahulukan yang paling lama dimasukkan
             const hasCreatedA = typeof a.createdAt === 'number';
             const hasCreatedB = typeof b.createdAt === 'number';
             if (hasCreatedA && hasCreatedB && a.createdAt !== b.createdAt) {
@@ -603,6 +641,8 @@ function renderShopee() {
         const colorKey = getColorStatus(data);
         const colorCfg = colorKey ? COLOR_STATUS_CONFIG[colorKey] : null;
         const isPinned = isCardPinned(data);
+        const checkedLabelKey = isPinned ? getColorLabel(data) : null;
+        const checkedLabelCfg = checkedLabelKey ? COLOR_STATUS_CONFIG[checkedLabelKey] : null;
         const orderVal = getOrderNum(data);
         const hasNum = orderVal !== null;
 
@@ -637,7 +677,7 @@ function renderShopee() {
 
         let contentHTML = '';
         if (colorCfg) {
-            // Saat MERAH / BIRU / UNGU: teks status di atas, judul asli kartu di bawahnya (bukan keterangan)
+            // Saat MERAH / BIRU / UNGU: teks status di atas, judul asli kartu di bawahnya
             contentHTML = `
                 <div style="font-weight:800; color:${colorCfg.text}; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center;">
                     <span>${colorCfg.label}</span>
@@ -647,8 +687,13 @@ function renderShopee() {
                 </div>
             `;
         } else {
+            let colorOriginBadge = checkedLabelCfg
+                ? `<span style="background:${checkedLabelCfg.accent}; color:#fff; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:800; letter-spacing:0.3px;">${checkedLabelCfg.label}</span>`
+                : '';
             let dsc = safeDesc ? `<span style="background:#f0f2f5; color:#65676b; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:700;">${safeDesc}</span>` : '';
-            let tagsHTML = dsc ? `<div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;">${dsc}</div>` : '';
+            let tagsHTML = (colorOriginBadge || dsc)
+                ? `<div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap; align-items:center;">${colorOriginBadge}${dsc}</div>`
+                : '';
             let orderBadge = hasNum ? `<span style="background:${isPinned ? '#28a745' : '#1877f2'}; color:#fff; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:800; margin-right:6px;">#${orderVal}</span>` : '';
             let checkIconTitle = isPinned ? `<i class="fa-solid fa-check" style="color:#28a745; margin-right:6px; font-size:13px;"></i>` : '';
 
