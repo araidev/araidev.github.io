@@ -85,14 +85,14 @@ function ensurePriceTextarea() {
         textarea.style.height = '80px';
         textarea.style.resize = 'vertical';
         textarea.style.textAlign = 'left';
-        textarea.placeholder = 'Cadangan Link (Opsional, pisahkan dengan Enter)';
+        textarea.placeholder = '';
         textarea.value = priceEl.value || '';
         priceEl.parentNode.replaceChild(textarea, priceEl);
         priceEl = textarea;
     } else {
         priceEl.removeAttribute('onkeyup');
         priceEl.removeAttribute('oninput');
-        priceEl.placeholder = 'Cadangan Link (Opsional, pisahkan dengan Enter)';
+        priceEl.placeholder = '';
     }
     return priceEl;
 }
@@ -108,14 +108,17 @@ function ensureOrderInput(priceEl = document.getElementById('shopee-price')) {
         orderInput.type = 'number';
         orderInput.id = 'shopee-order';
         orderInput.min = '1';
-        orderInput.placeholder = 'Nomor Urutan Tetap (Opsional: 1, 2, 3...)';
+        orderInput.placeholder = 'Nomor';
         const styleSource = document.getElementById('shopee-desc') || refEl;
         orderInput.className = styleSource.className;
         orderInput.style.cssText = styleSource.style.cssText;
         orderInput.style.height = '';
         refEl.parentNode.insertBefore(orderInput, refEl);
-    } else if (priceEl && orderInput.nextElementSibling !== priceEl) {
-        priceEl.parentNode.insertBefore(orderInput, priceEl);
+    } else {
+        orderInput.placeholder = 'Nomor';
+        if (priceEl && orderInput.nextElementSibling !== priceEl) {
+            priceEl.parentNode.insertBefore(orderInput, priceEl);
+        }
     }
     return orderInput;
 }
@@ -166,23 +169,28 @@ export function openShopeeModal(key = null) {
     closeShopeeSubmenu();
     document.getElementById('shopee-edit-key').value = key || "";
     
+    const titleInput = document.getElementById('shopee-title');
     const urlInput = document.getElementById('shopee-url');
     const priceInput = ensurePriceTextarea();
     const descInput = document.getElementById('shopee-desc');
     const orderInput = ensureOrderInput(priceInput);
     const modalTitle = document.getElementById('modal-shopee-title');
 
+    if (titleInput) titleInput.placeholder = "Nama";
     if (priceInput) {
         priceInput.style.display = "block";
         priceInput.style.height = "80px";
-        priceInput.placeholder = "Cadangan Link (Opsional, pisahkan dengan Enter)";
+        priceInput.placeholder = "";
     }
     if (descInput) descInput.style.display = "block";
-    if (orderInput) orderInput.style.display = "block";
+    if (orderInput) {
+        orderInput.style.display = "block";
+        orderInput.placeholder = "Nomor";
+    }
 
     urlInput.style.height = "60px"; 
     urlInput.style.textAlign = "left"; 
-    urlInput.placeholder = "URL Link";
+    urlInput.placeholder = "Link";
 
     if (key === 'ID_RANDOM_LOCKED') {
         modalTitle.innerText = "Edit Daftar Link Acak";
@@ -198,14 +206,14 @@ export function openShopeeModal(key = null) {
     if (key && shopeeDataCache[key]) {
         const item = shopeeDataCache[key];
         const orderVal = getOrderNum(item);
-        document.getElementById('shopee-title').value = item.title || "";
-        document.getElementById('shopee-url').value = item.url || "";
+        if (titleInput) titleInput.value = item.title || "";
+        urlInput.value = item.url || "";
         if (priceInput) priceInput.value = item.price || "";
         if (descInput) descInput.value = item.desc || "";
         if (orderInput) orderInput.value = orderVal !== null ? orderVal : "";
     } else {
-        document.getElementById('shopee-title').value = "";
-        document.getElementById('shopee-url').value = "";
+        if (titleInput) titleInput.value = "";
+        urlInput.value = "";
         if (priceInput) priceInput.value = "";
         if (descInput) descInput.value = "";
         if (orderInput) orderInput.value = "";
@@ -774,7 +782,13 @@ document.addEventListener('DOMContentLoaded', () => {
     ensureOrderInput(priceEl);
 
     const shopeeTitleInput = document.getElementById('shopee-title');
-    if (shopeeTitleInput) shopeeTitleInput.addEventListener('input', function() { this.value = this.value.toUpperCase(); });
+    if (shopeeTitleInput) {
+        shopeeTitleInput.placeholder = 'Nama';
+        shopeeTitleInput.addEventListener('input', function() { this.value = this.value.toUpperCase(); });
+    }
+    const shopeeUrlInput = document.getElementById('shopee-url');
+    if (shopeeUrlInput) shopeeUrlInput.placeholder = 'Link';
+
     const formModal = document.getElementById('modal-shopee-form');
     if (formModal) formModal.addEventListener('click', function(e) { if (e.target === formModal) closeShopeeForm(); });
 });
