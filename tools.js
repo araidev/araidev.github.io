@@ -27,6 +27,15 @@ function escapeHTML(str) {
         .replace(/'/g, '&#39;');
 }
 
+function isTrashCardGray(data) {
+    if (!data) return false;
+    if (data.isBlocked === true || data.isGrayHistory === true) return true;
+    if (data.wasChecked === true || data.isGrayHistory === false) return false;
+    if (data.colorStatus) return true;
+    if (typeof data.isPinned === 'boolean') return !data.isPinned;
+    return !data.pinnedAt;
+}
+
 function copyTextFallback(text) {
     if (!text) return;
     if (navigator.clipboard && window.isSecureContext) {
@@ -172,17 +181,30 @@ function renderTrash() {
 
     keys.forEach(k => {
         const data = trashCache[k];
+        const isGray = isTrashCardGray(data);
         const isExpired = (now - data.deletedAt) > 86400000; 
-        if (isExpired) hasExpired = true;
+        if (isExpired && !isGray) hasExpired = true;
 
-        const bg = isExpired ? '#ffebee' : '#fff';
-        const border = isExpired ? 'border:1px solid #e41e3f;' : 'border:1px solid #e4e6eb;';
+        let bg = '#fff';
+        let border = 'border:1px solid #e4e6eb;';
+        let dateColor = '#8a8d91';
+
+        if (isGray) {
+            // Kartu dihapus tanpa ceklist / diblokir: tetap abu-abu walau lewat 24 jam
+            bg = '#e9ecef';
+            border = 'border:1px solid #adb5bd;';
+            dateColor = '#6c757d';
+        } else if (isExpired) {
+            bg = '#ffebee';
+            border = 'border:1px solid #e41e3f;';
+            dateColor = '#e41e3f';
+        }
         
         const wrapper = document.createElement('div');
         wrapper.style.cssText = `display:flex; align-items:center; background:${bg}; ${border} border-radius:10px; padding:12px; margin-bottom:10px; box-shadow:0 2px 4px rgba(0,0,0,0.02); flex-shrink:0;`;
 
         const pr = data.price ? `<span style="background:#e7f3ff; color:#1877f2; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:800;">${escapeHTML(data.price)}</span>` : '';
-        const dsc = data.desc ? `<span style="background:rgba(0,0,0,0.05); color:#65676b; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:700;">${escapeHTML(data.desc)}</span>` : '';
+        const dsc = data.desc ? `<span style="background:rgba(0,0,0,0.07); color:#52565a; padding:3px 6px; border-radius:4px; font-size:10px; font-weight:700;">${escapeHTML(data.desc)}</span>` : '';
         const tagsHTML = (dsc || pr) ? `<div style="display:flex; gap:6px; margin-top:5px; flex-wrap:wrap;">${dsc}${pr}</div>` : '';
 
         const urlHTML = data.url ? `
@@ -192,16 +214,18 @@ function renderTrash() {
         ` : '';
 
         const delDate = new Date(data.deletedAt).toLocaleString('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit'});
+        const statusPrefix = data.isBlocked ? 'Diblokir' : 'Dihapus';
+        const expiredLabel = (!isGray && isExpired) ? ' (> 24 Jam)' : '';
 
         wrapper.innerHTML = `
             <div style="flex:1; overflow:hidden;">
                 <div style="font-weight:800; color:#1c1e21; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                    <i class="fa-solid fa-clock-rotate-left" style="color:#8a8d91; margin-right:5px; font-size:12px;"></i> ${escapeHTML(data.title)}
+                    <i class="fa-solid fa-clock-rotate-left" style="color:#6c757d; margin-right:5px; font-size:12px;"></i> ${escapeHTML(data.title)}
                 </div>
                 ${tagsHTML}
                 ${urlHTML}
-                <div style="font-size:9px; color:${isExpired ? '#e41e3f' : '#8a8d91'}; font-weight:bold; margin-top:6px;">
-                    Dihapus: ${delDate} ${isExpired ? '(> 24 Jam)' : ''}
+                <div style="font-size:9px; color:${dateColor}; font-weight:bold; margin-top:6px;">
+                    ${statusPrefix}: ${delDate}${expiredLabel}
                 </div>
             </div>
             
