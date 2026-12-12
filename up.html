@@ -334,13 +334,7 @@
 
     <script>
         const CONFIG = {
-            // === ATUR FILTER WILAYAH DI SINI ===
-            FILTER_WILAYAH: `
-                filter (JAWA TIMUR)
-                dikecualikan (MADURA)
-            `,
-
-            // Kamus grup wilayah
+            // Kamus grup wilayah (untuk membantu kata kunci dari Pengaturan Filter Cloud)
             GRUP_WILAYAH: {
                 "MADURA": ["BANGKALAN", "SAMPANG", "PAMEKASAN", "SUMENEP"],
                 "JAWA": ["JAWA TIMUR", "JAWA TENGAH", "JAWA BARAT", "JAKARTA", "BANTEN", "YOGYAKARTA"],
@@ -492,7 +486,9 @@
         let dbShopee = {};
         let dbWilayah = [];
         let dbWilayahFiltered = [];
-        let dbNames = [];
+        let activeRegionFilter = { include: "", exclude: "" };
+        let usedNamesSet = new Set();
+        let usedAddressesSet = new Set();
         let isAdmin = false;
         let openSubmenuKey = null;
         const colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
@@ -558,6 +554,10 @@
             return /^https?:\/\//i.test(String(val).trim());
         }
 
+        function buildAddressKey(w) {
+            return `${w.provinsi || ""}|${w.kota || ""}|${w.kecamatan || ""}|${w.desa || ""}`.toUpperCase();
+        }
+
         // ==========================================
         // HELPER INTEGRASI URUTAN, STATUS WARNA & CEKLIST
         // ==========================================
@@ -574,6 +574,11 @@
         function getColorStatus(item) {
             if (!item || !item.colorStatus) return null;
             return COLOR_STATUS_CONFIG[item.colorStatus] ? item.colorStatus : null;
+        }
+
+        function getColorLabel(item) {
+            if (!item || !item.colorLabel) return null;
+            return COLOR_STATUS_CONFIG[item.colorLabel] ? item.colorLabel : null;
         }
 
         function isCardPinned(item) {
@@ -611,7 +616,7 @@
         }
 
         // ==========================================
-        // FILTER WILAYAH FLEKSIBEL
+        // FILTER WILAYAH DARI FIREBASE (TANPA ATURAN BAWAAN)
         // ==========================================
         function normalisasiWilayah(teks = "") {
             return teks
@@ -626,7 +631,7 @@
 
         function uraikanDaftarWilayah(teks = "") {
             const hasil = new Set();
-            for (const item of teks.split(",")) {
+            for (const item of String(teks || "").split(",")) {
                 const nama = normalisasiWilayah(item);
                 if (!nama) continue;
 
@@ -640,14 +645,21 @@
             return hasil;
         }
 
-        function terapkanFilterWilayah(data, teksAturan = "") {
-            const matchFilter = teksAturan.match(/filter\s*\(([^)]*)\)/i);
-            const matchKecuali = teksAturan.match(/dikecualikan\s*\(([^)]*)\)/i);
+        function perbaruiFilterWilayah() {
+            if (dbWilayah.length === 0) {
+                dbWilayahFiltered = [];
+                return;
+            }
 
-            const daftarFilter = uraikanDaftarWilayah(matchFilter ? matchFilter[1] : "");
-            const daftarKecuali = uraikanDaftarWilayah(matchKecuali ? matchKecuali[1] : "");
+            const daftarFilter = uraikanDaftarWilayah(activeRegionFilter.include);
+            const daftarKecuali = uraikanDaftarWilayah(activeRegionFilter.exclude);
 
-            return data.filter(w => {
+            if (daftarFilter.size === 0 && daftarKecuali.size === 0) {
+                dbWilayahFiltered = dbWilayah;
+                return;
+            }
+
+            const hasil = dbWilayah.filter(w => {
                 const kandidat = [
                     normalisasiWilayah(w.provinsi),
                     normalisasiWilayah(w.kota),
@@ -657,13 +669,9 @@
 
                 const lolosFilter = daftarFilter.size === 0 || kandidat.some(k => daftarFilter.has(k));
                 const kenaKecuali = kandidat.some(k => daftarKecuali.has(k));
-
                 return lolosFilter && !kenaKecuali;
             });
-        }
 
-        function perbaruiFilterWilayah() {
-            const hasil = terapkanFilterWilayah(dbWilayah, CONFIG.FILTER_WILAYAH);
             dbWilayahFiltered = hasil.length > 0 ? hasil : dbWilayah;
         }
 
@@ -683,34 +691,50 @@
             renderCards(); 
         });
 
+        // Sinkron realtime Filter Wilayah dari Pengaturan Dashboard
+        db.ref('app_settings/region_filter').on('value', snap => {
+            const val = snap.val();
+            activeRegionFilter = {
+                include: (val && typeof val.include === 'string') ? val.include : "",
+                exclude: (val && typeof val.exclude === 'string') ? val.exclude : ""
+            };
+            perbaruiFilterWilayah();
+        });
+
+        // Sinkron realtime Anti-Duplikat 12 Jam (Nama & Alamat)
         const TWELVE_HOURS = 12 * 60 * 60 * 1000;
         db.ref('used_names').on('value', snap => {
-            dbNames = [];
+            const nextNames = new Set();
+            const nextAddresses = new Set();
             const now = Date.now();
             let updates = {};
             let needsCleanup = false;
 
-            if(snap.exists()) {
+            if (snap.exists()) {
                 snap.forEach(child => {
                     const data = child.val();
-                    if (now - data.timestamp > TWELVE_HOURS) {
+                    if (!data || !data.timestamp || (now - data.timestamp > TWELVE_HOURS)) {
                         updates[child.key] = null;
                         needsCleanup = true;
                     } else {
-                        dbNames.push(data.name);
+                        if (data.name) nextNames.add(String(data.name).toUpperCase());
+                        if (data.address) nextAddresses.add(String(data.address).toUpperCase());
                     }
                 });
-                if(needsCleanup) db.ref('used_names').update(updates);
+                if (needsCleanup) db.ref('used_names').update(updates).catch(() => {});
             }
+
+            usedNamesSet = nextNames;
+            usedAddressesSet = nextAddresses;
         });
 
-        // BONGKAR JSON WILAYAH & UPDATE TOMBOL GENERATE
+        // Muat seluruh kota.json tanpa filter bawaan
         fetch(CONFIG.JSON_URL).then(r => {
-            if (!r.ok) throw new Error("JSON tidak ditemukan"); return r.json();
+            if (!r.ok) throw new Error("JSON tidak ditemukan");
+            return r.json();
         }).then(data => {
             let flatData = [];
             for (const prov in data) {
-                if (prov.toUpperCase().includes("PAPUA")) continue; 
                 for (const kota in data[prov]) {
                     for (const kec in data[prov][kota]) {
                         for (const desa in data[prov][kota][kec]) {
@@ -742,22 +766,22 @@
             const e = document.getElementById('log-email').value;
             const p = document.getElementById('log-pass').value;
             const r = document.getElementById('log-remember').checked;
-            if(!e || !p) return customAlert("Input Kosong", "Silakan isi email dan password.", "danger");
+            if (!e || !p) return customAlert("Input Kosong", "Silakan isi email dan password.", "danger");
             
             auth.setPersistence(r ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION)
                 .then(() => auth.signInWithEmailAndPassword(e, p).then(() => { 
-                    closeModal('modal-login'); document.getElementById('log-pass').value=''; 
+                    closeModal('modal-login'); document.getElementById('log-pass').value = ''; 
                 }))
                 .catch(err => customAlert("Login Gagal", "Email atau Password Salah", "danger"));
         }
 
         async function logout() { 
             const confirm = await customAlert("Logout", "Keluar dari mode Admin?", "confirm");
-            if(confirm) auth.signOut(); 
+            if (confirm) auth.signOut(); 
         }
 
         // ==========================================
-        // SYSTEM COPY UNIVERSAL (Support Android Lama)
+        // SYSTEM COPY UNIVERSAL
         // ==========================================
         function fallbackCopyTextToClipboard(text) {
             var textArea = document.createElement("textarea");
@@ -780,17 +804,17 @@
             }
             navigator.clipboard.writeText(text).then(function() {
                 successCallback();
-            }).catch(function(err) {
+            }).catch(function() {
                 fallbackCopyTextToClipboard(text);
                 successCallback();
             });
         }
 
         // ==========================================
-        // GENERATOR DATA ACAK
+        // GENERATOR DATA ACAK (SINKRON FILTER CLOUD + ANTI-DUPLIKAT 12 JAM)
         // ==========================================
         function generateData() {
-            if(dbWilayah.length === 0) return customAlert("Tunggu", "Database wilayah sedang dimuat...", "info");
+            if (dbWilayah.length === 0) return customAlert("Tunggu", "Database wilayah sedang dimuat...", "info");
             
             let namaRaw = "Budi Santoso";
             if (typeof window.faker !== 'undefined') {
@@ -799,31 +823,44 @@
                 do { 
                     namaRaw = window.faker.name.firstName() + " " + window.faker.name.lastName(); 
                     loop++; 
-                } while(dbNames.includes(namaRaw) && loop < 50);
+                } while (usedNamesSet.has(namaRaw.toUpperCase()) && loop < 150);
+            }
+
+            const baseWilayah = dbWilayahFiltered.length > 0 ? dbWilayahFiltered : dbWilayah;
+
+            let wTarget = [];
+            if (Math.random() < 0.30) {
+                wTarget = baseWilayah.filter(w => CONFIG.BIG_CITIES.some(kb => (w.kota || "").toUpperCase().includes(kb)));
+                if (wTarget.length === 0) wTarget = baseWilayah;
+            } else {
+                wTarget = baseWilayah.filter(w => !CONFIG.BIG_CITIES.some(kb => (w.kota || "").toUpperCase().includes(kb)));
+                if (wTarget.length === 0) wTarget = baseWilayah;
             }
             
-            db.ref('used_names').push({ name: namaRaw, timestamp: Date.now() });
+            let dataW = wTarget[Math.floor(Math.random() * wTarget.length)];
+            let addrLoop = 0;
+            while (usedAddressesSet.has(buildAddressKey(dataW)) && addrLoop < 100) {
+                dataW = wTarget[Math.floor(Math.random() * wTarget.length)];
+                addrLoop++;
+            }
+
+            const addrKey = buildAddressKey(dataW);
+            usedNamesSet.add(namaRaw.toUpperCase());
+            usedAddressesSet.add(addrKey);
+
+            db.ref('used_names').push({
+                name: namaRaw,
+                address: addrKey,
+                timestamp: Date.now()
+            }).catch(() => {});
 
             const prx = CONFIG.HP_PREFIX[Math.floor(Math.random() * CONFIG.HP_PREFIX.length)];
             const hp = prx + Math.floor(Math.random() * 100000000).toString().padStart(8, '0');
 
-            let baseWilayah = dbWilayahFiltered.length > 0 ? dbWilayahFiltered : dbWilayah;
-
-            let wTarget = [];
-            if(Math.random() < 0.30) {
-                wTarget = baseWilayah.filter(w => CONFIG.BIG_CITIES.some(kb => (w.kota||"").toUpperCase().includes(kb)));
-                if(wTarget.length === 0) wTarget = baseWilayah;
-            } else {
-                wTarget = baseWilayah.filter(w => !CONFIG.BIG_CITIES.some(kb => (w.kota||"").toUpperCase().includes(kb)));
-                if(wTarget.length === 0) wTarget = baseWilayah;
-            }
-            
-            const dataW = wTarget[Math.floor(Math.random() * wTarget.length)];
-
             let jalanRaw = "";
-            if(Math.random() < 0.5) {
+            if (Math.random() < 0.5) {
                 const hero = CONFIG.HEROES[Math.floor(Math.random() * CONFIG.HEROES.length)];
-                jalanRaw = `Jl. ${hero} No. ${Math.floor(Math.random()*150)+1}`;
+                jalanRaw = `Jl. ${hero} No. ${Math.floor(Math.random() * 150) + 1}`;
             } else {
                 jalanRaw = dataW.jalan ? dataW.jalan : `Desa ${dataW.desa || dataW.kecamatan}`;
             }
@@ -975,7 +1012,6 @@
             document.body.appendChild(menu);
             openSubmenuKey = key;
 
-            // Posisikan submenu agar selalu pas di dalam layar
             const rect = btnElement.getBoundingClientRect();
             const menuRect = menu.getBoundingClientRect();
             let left = rect.left;
@@ -1000,13 +1036,16 @@
             if (!item) return;
 
             const currentColor = getColorStatus(item);
+            const existingLabel = getColorLabel(item);
             const activeOwners = getActiveColorOwners();
 
             if (status === 'checked') {
+                const nextLabel = currentColor || existingLabel || null;
                 db.ref('linkshopee/' + key).update({
                     isPinned: true,
                     pinnedAt: null,
                     colorStatus: null,
+                    colorLabel: nextLabel,
                     updatedAt: Date.now()
                 });
                 return;
@@ -1017,6 +1056,7 @@
                     isPinned: false,
                     pinnedAt: null,
                     colorStatus: null,
+                    colorLabel: null,
                     updatedAt: Date.now()
                 });
                 return;
@@ -1039,6 +1079,7 @@
                     isPinned: false,
                     pinnedAt: null,
                     colorStatus: status,
+                    colorLabel: null,
                     updatedAt: Date.now()
                 });
             }
@@ -1060,6 +1101,8 @@
                 const itemToTrash = {
                     ...sourceItem,
                     deletedAt: Date.now(),
+                    historyStatus: 'gray',
+                    originColor: currentColor,
                     wasChecked: false,
                     isGrayHistory: true,
                     isBlocked: true
@@ -1084,20 +1127,17 @@
             const randomCard = dbShopee['ID_RANDOM_LOCKED'];
             let regs = Object.keys(dbShopee).filter(k => k !== 'ID_RANDOM_LOCKED').map(k => ({ key: k, ...dbShopee[k] }));
             
-            // LOGIKA PENGURUTAN SINKRON DENGAN APLIKASI PERTAMA
             regs.sort((a, b) => {
                 const groupA = getPriorityGroup(a);
                 const groupB = getPriorityGroup(b);
                 if (groupA !== groupB) return groupA - groupB;
 
-                // Kelompok 0: Status warna selalu urut MERAH -> BIRU -> UNGU
                 if (groupA === 0) {
                     const pA = COLOR_STATUS_CONFIG[getColorStatus(a)].priority;
                     const pB = COLOR_STATUS_CONFIG[getColorStatus(b)].priority;
                     if (pA !== pB) return pA - pB;
                 }
 
-                // Kelompok 1 & 2 (memiliki nomor urutan)
                 if (groupA === 1 || groupA === 2) {
                     const numA = getOrderNum(a);
                     const numB = getOrderNum(b);
@@ -1114,7 +1154,6 @@
                     return a.key.localeCompare(b.key);
                 }
 
-                // Kelompok 3 & 4 (tanpa nomor urutan)
                 const timeA = Number(a.updatedAt || 0);
                 const timeB = Number(b.updatedAt || 0);
                 if (timeA !== timeB) return timeB - timeA;
@@ -1129,9 +1168,9 @@
                 el.style.border = `2px solid ${accent}`;
 
                 let titleRandom = (randomCard && randomCard.title) ? randomCard.title.toUpperCase() : localStorage.getItem('local_random_title');
-                if(!titleRandom) titleRandom = "LINK ACAK";
+                if (!titleRandom) titleRandom = "LINK ACAK";
 
-                if(randomCard || localStorage.getItem('local_random_url')) {
+                if (randomCard || localStorage.getItem('local_random_url')) {
                     el.innerHTML = `
                         <div class="card-main">
                             <button class="copy-zone" style="background: ${accent}; color: white;" onclick="copyRandom(event, this)" title="Salin Link Acak">
@@ -1192,7 +1231,6 @@
 
                 let textInfoHTML = '';
                 if (colorCfg) {
-                    // Kondisi MERAH / BIRU / UNGU: teks warna di atas, judul asli di bawahnya
                     textInfoHTML = `
                         <div class="card-title" style="color:${colorCfg.textVar};">${colorCfg.label}</div>
                         <div class="card-subtitle">
@@ -1202,10 +1240,10 @@
                 } else {
                     const checkIcon = pinned ? `<i class="fa-solid fa-check" style="color:var(--success); margin-right:4px;"></i>` : '';
                     let badges = '';
-                    if(orderVal !== null) badges += `<span class="badge badge-order">#${orderVal}</span>`;
-                    if(d.status) badges += `<span class="badge badge-status">${escapeHTML(d.status.toUpperCase())}</span>`;
-                    if(d.price && !isBackupLinkValue(d.price)) badges += `<span class="badge badge-price">${escapeHTML(d.price)}</span>`;
-                    if(!badges) badges = `<span style="font-size:10px; opacity:0;">.</span>`;
+                    if (orderVal !== null) badges += `<span class="badge badge-order">#${orderVal}</span>`;
+                    if (d.status) badges += `<span class="badge badge-status">${escapeHTML(d.status.toUpperCase())}</span>`;
+                    if (d.price && !isBackupLinkValue(d.price)) badges += `<span class="badge badge-price">${escapeHTML(d.price)}</span>`;
+                    if (!badges) badges = `<span style="font-size:10px; opacity:0;">.</span>`;
 
                     textInfoHTML = `
                         <div class="card-title">${checkIcon}${safeTitle}</div>
@@ -1256,9 +1294,9 @@
             let data = dbShopee['ID_RANDOM_LOCKED'];
             let textUrl = (data && data.url) ? data.url : localStorage.getItem('local_random_url');
             
-            if(!textUrl) return;
-            const links = textUrl.split('\n').map(l=>l.trim()).filter(l=>l.startsWith('http'));
-            if(links.length > 0) {
+            if (!textUrl) return;
+            const links = textUrl.split('\n').map(l => l.trim()).filter(l => l.startsWith('http'));
+            if (links.length > 0) {
                 const acakLink = links[Math.floor(Math.random() * links.length)];
                 copyCardLink(e, acakLink, btn);
             }
@@ -1268,20 +1306,20 @@
             let data = dbShopee['ID_RANDOM_LOCKED'];
             let textUrl = (data && data.url) ? data.url : localStorage.getItem('local_random_url');
 
-            if(!textUrl) return customAlert("Info", "Belum ada link acak yang diatur.", "info");
-            const links = textUrl.split('\n').map(l=>l.trim()).filter(l=>l.startsWith('http'));
-            if(links.length > 0) window.open(links[Math.floor(Math.random() * links.length)], '_blank');
+            if (!textUrl) return customAlert("Info", "Belum ada link acak yang diatur.", "info");
+            const links = textUrl.split('\n').map(l => l.trim()).filter(l => l.startsWith('http'));
+            if (links.length > 0) window.open(links[Math.floor(Math.random() * links.length)], '_blank');
         }
 
         function openModal(id) {
             closeCardSubmenu();
             document.getElementById(id).classList.add('active');
-            if(id === 'modal-form') { 
-                document.getElementById('form-key').value=''; 
-                document.querySelectorAll('#modal-form .form-input').forEach(i=>i.value=''); 
-                document.getElementById('form-title').innerText='Tambah Link'; 
+            if (id === 'modal-form') { 
+                document.getElementById('form-key').value = ''; 
+                document.querySelectorAll('#modal-form .form-input').forEach(i => i.value = ''); 
+                document.getElementById('form-title').innerText = 'Tambah Link'; 
             }
-            if(id === 'modal-random-form') {
+            if (id === 'modal-random-form') {
                 const data = dbShopee['ID_RANDOM_LOCKED'] || {};
                 document.getElementById('random-name').value = data.title || localStorage.getItem('local_random_title') || '';
                 document.getElementById('random-url').value = data.url || localStorage.getItem('local_random_url') || '';
@@ -1307,12 +1345,13 @@
                 status: document.getElementById('form-status').value.trim().toUpperCase(),
                 updatedAt: Date.now()
             };
-            if(!data.title || !data.url) return customAlert("Gagal", "Judul dan URL wajib diisi!", "danger");
-            if(key) {
+            if (!data.title || !data.url) return customAlert("Gagal", "Judul dan URL wajib diisi!", "danger");
+            if (key) {
                 db.ref('linkshopee/' + key).update(data);
             } else { 
                 data.isPinned = false;
                 data.colorStatus = null;
+                data.colorLabel = null;
                 data.createdAt = Date.now(); 
                 db.ref('linkshopee').push(data); 
             }
@@ -1329,7 +1368,7 @@
                 updatedAt: Date.now()
             });
 
-            if(rUrl.trim() !== '') {
+            if (rUrl.trim() !== '') {
                 localStorage.setItem('local_random_title', rTitle);
                 localStorage.setItem('local_random_url', rUrl);
             } else {
@@ -1343,7 +1382,7 @@
         function editCard(key) {
             closeCardSubmenu();
             const data = dbShopee[key];
-            if(!data) return;
+            if (!data) return;
             const orderVal = getOrderNum(data);
 
             document.getElementById('form-key').value = key;
@@ -1363,15 +1402,31 @@
         async function deleteCard(key) { 
             closeCardSubmenu();
             const confirm = await customAlert("Hapus Kartu", "Pindahkan kartu ini ke Riwayat?", "confirm");
-            if(confirm) {
+            if (confirm) {
                 const sourceItem = dbShopee[key];
                 if (sourceItem) {
+                    const currentColor = getColorStatus(sourceItem);
                     const wasChecked = isCardPinned(sourceItem);
+                    const checkedColorLabel = wasChecked ? getColorLabel(sourceItem) : null;
+
+                    let historyStatus = 'white';
+                    let originColor = null;
+
+                    if (wasChecked) {
+                        historyStatus = 'green';
+                        originColor = checkedColorLabel;
+                    } else if (currentColor) {
+                        historyStatus = 'gray';
+                        originColor = currentColor;
+                    }
+
                     const itemToTrash = {
                         ...sourceItem,
                         deletedAt: Date.now(),
-                        wasChecked: wasChecked,
-                        isGrayHistory: !wasChecked,
+                        historyStatus: historyStatus,
+                        originColor: originColor,
+                        wasChecked: historyStatus === 'green',
+                        isGrayHistory: historyStatus === 'gray',
                         isBlocked: false
                     };
                     try {
