@@ -36,6 +36,20 @@ function getFavSuffix() {
     return `${activeProviderKey}_${activeCountry}${svcPart}`;
 }
 
+function extractUrlFromText(text) {
+    if (!text) return null;
+    const match = String(text).match(/https?:\/\/[^\s"'<>]+/i);
+    return match ? match[0] : null;
+}
+
+function escapeJsSingleQuote(str) {
+    return String(str || "")
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\r/g, '')
+        .replace(/\n/g, '\\n');
+}
+
 let favoritePrices = JSON.parse(localStorage.getItem(`sms_fav_prices_${getFavSuffix()}`) || "[]");
 let favoriteOps = JSON.parse(localStorage.getItem(`sms_fav_ops_${getFavSuffix()}`) || "[]"); 
 
@@ -348,7 +362,8 @@ async function loadServersList() {
         if(res.success && res.servers) select.innerHTML = res.servers.map(k => `<option value="${k}">${k}</option>`).join('');
         else throw new Error("Kosong");
     } catch (e) {
-        select.innerHTML = ["A", "B", "C", "D", "E"].map(k => `<option value="${k}">${k}</option>`).join('');
+        const fallbackList = activeProviderKey === 'smscode' ? ["A", "B", "C", "D", "E", "X"] : ["A", "B", "C", "D", "E"];
+        select.innerHTML = fallbackList.map(k => `<option value="${k}">${k}</option>`).join('');
     }
     const saved = localStorage.getItem(`xurel_hp_${activeProviderKey}`);
     currentServerName = (saved && Array.from(select.options).some(o => o.value === saved)) ? saved : select.options[0].value;
@@ -665,7 +680,6 @@ export async function executeBuySms(pid, price, name, operator, countryRank = ""
     const pText = formatDisplayPrice(price, PROVIDERS[activeProviderKey].currency);
     if(!await showModal("Konfirmasi", `Beli nomor untuk ${name.toUpperCase()} seharga ${pText.replace(/<[^>]*>?/gm, '')}?`, "confirm")) return;
 
-    // HANYA SMSCODE YANG MENGGUNAKAN NAMA TAMPILAN, PROVIDER LAIN (TERMASUK SMSBOWER) MENGGUNAKAN KODE SPESIFIK
     let payload = (activeProviderKey === "smscode") ? 
         { type: "product", product_id: parseInt(pid), price: Number(price), operator: name } : 
         { product_id: String(pid), price: price, operator: operator };
@@ -710,7 +724,23 @@ export function copyPhoneNumber(txt, iconId) {
 window.copyPhoneNumber = copyPhoneNumber;
 
 export function copyOtpCode(otp, element) {
-    navigator.clipboard.writeText(otp);
+    const cleanUrl = extractUrlFromText(otp);
+    const valueToCopy = cleanUrl || otp;
+
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(valueToCopy).catch(() => {});
+    } else {
+        const textArea = document.createElement("textarea");
+        textArea.value = valueToCopy;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-999999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try { document.execCommand('copy'); } catch (err) {}
+        document.body.removeChild(textArea);
+    }
+
     if (element.querySelector('.otp-copied-icon')) return;
     const originalHTML = element.innerHTML;
     element.innerHTML = originalHTML + '<i class="fa-solid fa-circle-check otp-copied-icon" style="color: var(--fb-green); font-size: 24px; margin-left: 12px;"></i>';
@@ -729,9 +759,6 @@ function renderSmsOrders() {
     ordersList.forEach(o => {
         let phone = o.phone || o.phone_number;
         
-        // ==========================================
-        // AUTO-CLEANER: Hapus Pesanan Hantu
-        // ==========================================
         if (!phone || String(phone).trim() === "" || phone === "undefined" || phone === "null") {
             db.ref(`OTP/${activeProviderKey}/${currentServerName}/${o.id}`).remove();
             return; 
@@ -799,9 +826,16 @@ function renderSmsOrders() {
         let canGoRight = currentIndex < items.length - 1;
         let displayItem = items[currentIndex];
 
-        let otpContentHTML = (displayItem === "LOADING") 
-            ? `<div class="loader-bars"><span></span><span></span><span></span></div>`
-            : `<span onclick="copyOtpCode('${displayItem}', this)" style="cursor:pointer; color:#00897B; letter-spacing:6px; font-size:31px; font-weight:900; display: inline-flex; align-items: center;">${displayItem.replace(/(\d{3})(?=\d)/g, '$1 ')}</span>`;
+        let otpContentHTML = "";
+        if (displayItem === "LOADING") {
+            otpContentHTML = `<div class="loader-bars"><span></span><span></span><span></span></div>`;
+        } else {
+            const detectedUrl = extractUrlFromText(displayItem);
+            const safeCopyPayload = escapeJsSingleQuote(detectedUrl || displayItem);
+            const labelText = detectedUrl ? "URL" : String(displayItem).replace(/(\d{3})(?=\d)/g, '$1 ');
+
+            otpContentHTML = `<span onclick="copyOtpCode('${safeCopyPayload}', this)" style="cursor:pointer; color:#00897B; letter-spacing:6px; font-size:31px; font-weight:900; display: inline-flex; align-items: center;">${labelText}</span>`;
+        }
 
         let leftArrowColor = canGoLeft ? 'var(--fb-blue)' : '#e0e0e0';
         let rightArrowColor = canGoRight ? 'var(--fb-blue)' : '#e0e0e0';
