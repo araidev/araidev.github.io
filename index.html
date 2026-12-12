@@ -18,12 +18,297 @@
         .section-card { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
         .action-row { display: flex; gap: 10px; width: 100%; }
         .action-row button { flex: 1; padding: 12px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; color: white; display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+        /* POPUP LOGIN & MENU ADMIN PRESISI */
+        #main-menu-popup.global-login {
+            width: 280px;
+            max-width: calc(100vw - 24px);
+            padding: 14px;
+            border-radius: 14px;
+            background: #ffffff;
+            border: 1px solid #e4e6eb;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+        }
+        .popup-section-title {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            color: var(--fb-muted);
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        #main-menu-popup .popup-input {
+            width: 100%;
+            height: 38px;
+            padding: 0 11px;
+            margin-bottom: 8px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            font-size: 13px;
+            color: var(--fb-text);
+            background: #f8f9fa;
+            outline: none;
+            box-sizing: border-box;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        #main-menu-popup .popup-input:focus {
+            border-color: var(--fb-blue);
+            background: #ffffff;
+        }
+        .popup-remember-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 4px 0 12px 0;
+        }
+        .popup-btn-login {
+            width: 100%;
+            height: 38px;
+            border: none;
+            border-radius: 8px;
+            background: var(--fb-blue);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .popup-btn-login:active { opacity: 0.9; }
+
+        /* BAR ADMIN (LOGOUT + GERIGI) */
+        .admin-top-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .admin-logout-btn {
+            flex: 1;
+            height: 38px;
+            border: none;
+            border-radius: 8px;
+            background: var(--fb-red);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .admin-gear-btn {
+            width: 38px;
+            height: 38px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            background: #f0f2f5;
+            color: #3c4043;
+            font-size: 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 0.2s, color 0.2s;
+        }
+        .admin-gear-btn:hover {
+            background: #e4e6eb;
+            color: var(--fb-blue);
+        }
+
+        .popup-divider {
+            border: 0;
+            border-top: 1px solid #ebedf0;
+            margin: 12px 0;
+        }
+
+        /* QUICK NOTE DINAMIS */
+        .qn-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+        .qn-title {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            color: var(--fb-muted);
+            text-transform: uppercase;
+        }
+        .qn-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .qn-ctrl-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            border: 1px solid #d0d7de;
+            background: #f0f2f5;
+            color: #1c1e21;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, opacity 0.15s;
+        }
+        .qn-ctrl-btn.btn-plus {
+            background: #e7f3ff;
+            border-color: #cfe4fc;
+            color: var(--fb-blue);
+        }
+        .qn-ctrl-btn.btn-minus {
+            background: #fce8e6;
+            border-color: #fad2d6;
+            color: var(--fb-red);
+        }
+        .qn-ctrl-btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+        .qn-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 230px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+        .qn-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .qn-input {
+            flex: 1;
+            min-width: 0;
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid #d0d7de;
+            border-radius: 7px;
+            font-size: 13px;
+            color: var(--fb-text);
+            background: #f8f9fa;
+            outline: none;
+            box-sizing: border-box;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .qn-input:focus {
+            border-color: var(--fb-blue);
+            background: #ffffff;
+        }
+        .qn-btn {
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 7px;
+            color: #ffffff;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            outline: none;
+        }
+        .qn-btn-copy { background: var(--fb-blue); }
+        .qn-btn-del { background: var(--fb-red); }
+        #cloud-note-status {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--fb-muted);
+            margin-top: 6px;
+            text-align: right;
+            min-height: 14px;
+            line-height: 14px;
+        }
+
+        /* MODAL PENGATURAN GERIGI */
+        .settings-modal-box {
+            max-width: 380px;
+            padding: 18px;
+            max-height: 86vh;
+            overflow-y: auto;
+        }
+        .settings-card {
+            background: #f8f9fa;
+            border: 1px solid #e4e6eb;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        .settings-card-title {
+            font-size: 11px;
+            font-weight: 800;
+            color: #4b4f56;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .settings-label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: #65676b;
+            margin-bottom: 4px;
+        }
+        .settings-input {
+            width: 100%;
+            height: 38px;
+            padding: 0 10px;
+            border: 1px solid #ccd0d5;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #1c1e21;
+            background: #ffffff;
+            outline: none;
+            box-sizing: border-box;
+            margin-bottom: 8px;
+        }
+        .settings-input:focus { border-color: var(--fb-blue); }
+        .settings-save-btn {
+            width: 100%;
+            height: 38px;
+            border: none;
+            border-radius: 8px;
+            background: var(--fb-blue);
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .settings-status-msg {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--fb-green);
+            text-align: right;
+            min-height: 15px;
+            margin-top: 5px;
+        }
+        .settings-switch-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: #ffffff;
+            border: 1px solid #e4e6eb;
+            border-radius: 8px;
+            padding: 9px 11px;
+            margin-bottom: 10px;
+        }
     </style>
 </head>
 <body>
 
     <nav class="top-nav">
-        <!-- SUSUNAN: Home -> Acak Data -> Dadu -> Shopee -> Catatan -> Pengingat -> Pintasan -->
+        <!-- SUSUNAN: Home -> Acak Data -> Dadu -> Shopee -> Catatan -> Pengingat -->
         <div style="display: flex; gap: 6px;">
             <button id="tab-btn-home" class="tab-btn active-tab" onclick="switchTab('home')" title="Dashboard"><i class="fa-solid fa-house"></i></button>
             <button id="toolbar-btn-gen" class="silent-btn" onclick="generateName()" style="background: var(--fb-blue); color: white; border: none; width: 34px; height: 34px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center;" title="Acak Data"><i class="fa-solid fa-shuffle"></i></button>
@@ -34,9 +319,6 @@
             <button id="tab-btn-shopee" class="tab-btn" onclick="switchTab('shopee')" title="Shopee"><i class="fa-solid fa-store"></i></button>
             <button id="tab-btn-notes" class="tab-btn" onclick="switchTab('notes')" title="Catatan"><i class="fa-solid fa-note-sticky"></i></button>
             <button id="tab-btn-tools" class="tab-btn" onclick="switchTab('tools')" title="Pengingat"><i class="fa-solid fa-clock"></i></button>
-            
-            <button id="toolbar-shortcut-0" class="silent-btn" onclick="copyShortcut(0)" style="display: none; background: var(--fb-muted); color: white; border: none; width: 34px; height: 34px; border-radius: 6px; cursor: pointer; align-items: center; justify-content: center; font-weight: bold; font-size: 13px;"></button>
-            <button id="toolbar-shortcut-1" class="silent-btn" onclick="copyShortcut(1)" style="display: none; background: var(--fb-muted); color: white; border: none; width: 34px; height: 34px; border-radius: 6px; cursor: pointer; align-items: center; justify-content: center; font-weight: bold; font-size: 13px;"></button>
         </div>
 
         <div class="nav-right">
@@ -44,56 +326,46 @@
             
             <div id="main-menu-popup" class="global-login">
                 <div id="login-form">
-                    <div style="font-weight: bold; margin-bottom: 15px; color: var(--fb-muted); font-size: 11px; letter-spacing: 1px;">SISTEM ADMIN</div>
-                    <input type="email" id="global-email" class="form-input" placeholder="Email">
-                    <input type="password" id="global-pass" class="form-input" placeholder="Password">
-                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                    <div class="popup-section-title">Sistem Admin</div>
+                    <input type="email" id="global-email" class="popup-input" placeholder="Email">
+                    <input type="password" id="global-pass" class="popup-input" placeholder="Password">
+                    <div class="popup-remember-row">
+                        <span style="font-size: 12px; color: var(--fb-muted); font-weight: 700;">Ingat Saya</span>
                         <label class="switch">
                             <input type="checkbox" id="remember-me-switch">
                             <span class="slider round"></span>
                         </label>
-                        <span style="font-size: 12px; color: var(--fb-muted); font-weight: bold;">Ingat Saya</span>
                     </div>
-                    <button class="btn-primary" onclick="masukSistem()" style="margin-bottom: 15px;">Masuk</button>
+                    <button class="popup-btn-login" onclick="masukSistem()">Masuk</button>
                 </div>
 
                 <div id="logout-form" class="hidden">
-                    <p style="text-align: center; font-weight: bold; color: var(--fb-green); margin-bottom: 10px;">ADMIN TERVERIFIKASI</p>
-                    <button class="btn-danger" onclick="keluarSistem()" style="margin-bottom: 5px;">Keluar (Logout)</button>
-                </div>
-                
-                <hr style="border: 0; border-top: 1px solid var(--fb-border); margin: 8px 0 10px 0;">
-
-                <div id="shortcut-settings">
-                    <div id="shortcut-list-container" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;"></div>
-                    <div id="shortcut-form-container" style="display: none; background: var(--fb-bg); padding: 10px; border-radius: 8px; margin-bottom: 10px;">
-                        <input type="hidden" id="sc-edit-index" value="-1">
-                        <input type="text" id="sc-title" class="form-input" placeholder="" style="margin-bottom: 8px;">
-                        <input type="text" id="sc-content" class="form-input" placeholder="" style="margin-bottom: 8px;">
-                        <div style="display: flex; gap: 5px;">
-                            <button class="btn-primary" style="flex: 1; padding: 8px; font-size: 12px;" onclick="saveShortcut()">Simpan</button>
-                            <button style="flex: 1; padding: 8px; font-size: 12px; border-radius: 6px; border: none; background: #ccc; cursor: pointer; font-weight: bold;" onclick="hideShortcutForm()">Batal</button>
-                        </div>
+                    <div class="admin-top-bar">
+                        <button class="admin-logout-btn" onclick="keluarSistem()">
+                            <i class="fa-solid fa-right-from-bracket"></i> Keluar (Logout)
+                        </button>
+                        <button type="button" class="admin-gear-btn" onclick="openAdminSettings()" title="Pengaturan Filter & Email Cloud">
+                            <i class="fa-solid fa-gear"></i>
+                        </button>
                     </div>
-                    <button id="btn-add-shortcut" onclick="showShortcutForm(-1)" style="width: 100%; padding: 10px; border-radius: 6px; border: none; background: var(--fb-green); color: white; font-weight: bold; cursor: pointer;">
-                        <i class="fa-solid fa-plus"></i> Tambah Pintasan
-                    </button>
                 </div>
                 
-                <hr style="border: 0; border-top: 1px solid var(--fb-border); margin: 10px 0;">
+                <hr class="popup-divider">
 
                 <div id="cloud-note-settings">
-                    <div style="display: flex; gap: 5px; align-items: center; margin-bottom: 5px;">
-                        <input type="text" id="cloud-quick-note-1" class="form-input" placeholder="" style="margin-bottom: 0; flex: 1; transition: background 0.2s;">
-                        <button onclick="copyCloudNote(1)" style="background: var(--fb-blue); color: white; border: none; border-radius: 6px; width: 40px; height: 40px; cursor: pointer; outline: none;"><i class="fa-solid fa-copy"></i></button>
-                        <button onclick="clearCloudNote(1)" style="background: var(--fb-red); color: white; border: none; border-radius: 6px; width: 40px; height: 40px; cursor: pointer; outline: none;"><i class="fa-solid fa-trash"></i></button>
+                    <div class="qn-header">
+                        <span class="qn-title">Quick Note</span>
+                        <div class="qn-controls">
+                            <button type="button" id="btn-qn-remove" class="qn-ctrl-btn btn-minus" onclick="removeQuickNoteRow()" title="Kurangi Quick Note Kosong">
+                                <i class="fa-solid fa-minus"></i>
+                            </button>
+                            <button type="button" id="btn-qn-add" class="qn-ctrl-btn btn-plus" onclick="addQuickNoteRow()" title="Tambah Quick Note">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </div>
                     </div>
-                    <div style="display: flex; gap: 5px; align-items: center;">
-                        <input type="text" id="cloud-quick-note-2" class="form-input" placeholder="" style="margin-bottom: 0; flex: 1; transition: background 0.2s;">
-                        <button onclick="copyCloudNote(2)" style="background: var(--fb-blue); color: white; border: none; border-radius: 6px; width: 40px; height: 40px; cursor: pointer; outline: none;"><i class="fa-solid fa-copy"></i></button>
-                        <button onclick="clearCloudNote(2)" style="background: #f1c40f; color: white; border: none; border-radius: 6px; width: 40px; height: 40px; cursor: pointer; outline: none;"><i class="fa-solid fa-trash"></i></button>
-                    </div>
-                    <div id="cloud-note-status" style="font-size: 10px; color: var(--fb-muted); margin-top: 5px; text-align: right; min-height: 15px;"></div>
+                    <div id="quick-notes-container" class="qn-list"></div>
+                    <div id="cloud-note-status"></div>
                 </div>
 
             </div>
@@ -185,7 +457,6 @@
                         <i class="fas fa-plus"></i> BUAT CATATAN
                     </button>
                 </div>
-                <!-- Akhir Action Bar Baru -->
 
                 <div id="note-stats-container"></div>
                 <div id="notes-grid" style="display: flex; flex-direction: column; gap: 8px; padding-bottom: 20px;"></div>
@@ -196,7 +467,7 @@
         <div id="view-tools" class="view-section" style="margin-top: 15px;">
             <div class="section-card" style="padding: 15px; background: #f0f2f5;">
                 
-                <!-- KARTU FITUR COUNT (PALING ATAS KHUSUS TAB RIWAYAT, TERHUBUNG DENGAN LAYER NOTES) -->
+                <!-- KARTU FITUR COUNT -->
                 <div id="trash-count-card" style="display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1px solid #e4e6eb; border-radius: 10px; padding: 12px 15px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
                     <div style="display: flex; align-items: center; gap: 12px;">
                         <select id="trash-layer-selector" onchange="onTrashLayerChange(this.value)" style="padding: 8px 10px; border: 1px solid #cdd0d4; border-radius: 6px; background: white; font-weight: 700; color: #1c1e21; cursor: pointer; outline: none; font-size: 14px; flex-shrink: 0;">
@@ -232,9 +503,81 @@
     <!-- ================= MODAL ================= -->
     <div id="universal-modal" class="modal-overlay"><div class="modal-box"><h3 id="u-modal-title" style="margin-bottom:10px;"></h3><p id="u-modal-msg" style="color:var(--fb-muted); font-size:14px; margin-bottom:20px; line-height:1.5;"></p><div id="u-modal-actions" style="display:flex; justify-content:flex-end; gap:0;"></div></div></div>
 
+    <!-- MODAL PENGATURAN GERIGI (FILTER WILAYAH + SWITCH & EMAIL CLOUD) -->
+    <div id="modal-admin-settings" class="modal-overlay" onclick="closeAdminSettings()">
+        <div class="modal-box settings-modal-box" onclick="event.stopPropagation()">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+                <h3 style="margin: 0; font-size: 16px; color: var(--fb-text); display: flex; align-items: center; gap: 7px;">
+                    <i class="fa-solid fa-gear" style="color: var(--fb-blue);"></i> Pengaturan Sistem
+                </h3>
+                <button type="button" onclick="closeAdminSettings()" style="background: #f0f2f5; border: none; color: #65676b; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- FILTER WILAYAH (CLOUD FIREBASE) -->
+            <div class="settings-card">
+                <div class="settings-card-title">
+                    <i class="fa-solid fa-location-dot" style="color: var(--fb-blue);"></i> Filter Wilayah (Cloud)
+                </div>
+                <label class="settings-label" for="cfg-region-filter">Filter (pisahkan koma, kosongkan untuk semua)</label>
+                <input type="text" id="cfg-region-filter" class="settings-input" placeholder="Contoh: JAWA TIMUR, JAWA TENGAH">
+
+                <label class="settings-label" for="cfg-region-exclude">Kecuali (pisahkan koma)</label>
+                <input type="text" id="cfg-region-exclude" class="settings-input" placeholder="Contoh: MADURA, BANTEN">
+
+                <button type="button" class="settings-save-btn" onclick="saveRegionFilter()">
+                    <i class="fa-solid fa-floppy-disk" style="margin-right: 5px;"></i> Simpan Filter Wilayah
+                </button>
+                <div id="region-filter-status" class="settings-status-msg"></div>
+            </div>
+
+            <!-- MODE EMAIL & EMAIL CLOUD (FIREBASE) -->
+            <div class="settings-card" style="margin-bottom: 0;">
+                <div class="settings-card-title">
+                    <i class="fa-solid fa-envelope" style="color: var(--fb-green);"></i> Counter Email
+                </div>
+
+                <div class="settings-switch-row">
+                    <div>
+                        <div style="font-size: 12px; font-weight: 800; color: #1c1e21;">Gunakan Email Cloud</div>
+                        <div id="email-mode-label" style="font-size: 11px; font-weight: 700; color: #65676b; margin-top: 2px;">Aktif: Email Lokal</div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="cfg-email-cloud-switch" onchange="toggleEmailModeSwitch(this.checked)">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+
+                <label class="settings-label" for="cfg-cloud-email">Base Email (Cloud)</label>
+                <input type="text" id="cfg-cloud-email" class="settings-input" placeholder="nama@gmail.com">
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                    <div>
+                        <label class="settings-label" for="cfg-cloud-start">Start</label>
+                        <input type="number" id="cfg-cloud-start" class="settings-input" placeholder="1">
+                    </div>
+                    <div>
+                        <label class="settings-label" for="cfg-cloud-end">End</label>
+                        <input type="number" id="cfg-cloud-end" class="settings-input" placeholder="100">
+                    </div>
+                    <div>
+                        <label class="settings-label" for="cfg-cloud-index">Terakhir</label>
+                        <input type="number" id="cfg-cloud-index" class="settings-input" placeholder="0">
+                    </div>
+                </div>
+
+                <button type="button" class="settings-save-btn" style="background: var(--fb-green);" onclick="saveCloudEmailConfig()">
+                    <i class="fa-solid fa-cloud-arrow-up" style="margin-right: 5px;"></i> Simpan Email Cloud
+                </button>
+                <div id="cloud-email-status" class="settings-status-msg"></div>
+            </div>
+        </div>
+    </div>
+
     <div id="modal-email-config" class="modal-overlay" onclick="closeModal('modal-email-config')">
         <div class="modal-box" onclick="event.stopPropagation()">
-            <h3 style="margin-bottom:15px;">Setting Counter Email</h3>
+            <h3 style="margin-bottom:15px;">Setting Counter Email (Lokal)</h3>
             <input type="text" id="cfg-email" class="form-input" placeholder="Base Email">
             <div style="display: flex; gap: 10px;">
                 <input type="number" id="cfg-start" class="form-input" placeholder="Start">
@@ -251,9 +594,9 @@
         <div class="modal-box" style="max-width: 320px; padding: 15px;" onclick="event.stopPropagation()">
             <h3 id="modal-shopee-title" style="margin-bottom:15px; font-size: 16px;">Edit Link Shopee</h3>
             <input type="hidden" id="shopee-edit-key">
-            <input type="text" id="shopee-title" class="form-input" placeholder="Nama Produk">
-            <textarea id="shopee-url" class="form-input" placeholder="URL Link" style="resize: vertical; height: 100px; font-family: inherit;"></textarea>
-            <input type="text" id="shopee-price" class="form-input" placeholder="Harga (Misal: 150000)" oninput="formatRupiah(this)">
+            <input type="text" id="shopee-title" class="form-input" placeholder="Nama">
+            <textarea id="shopee-url" class="form-input" placeholder="Link" style="resize: vertical; height: 100px; font-family: inherit;"></textarea>
+            <input type="text" id="shopee-price" class="form-input" placeholder="" oninput="formatRupiah(this)">
             <input type="text" id="shopee-desc" class="form-input" placeholder="">
 
             <div style="display: flex; gap: 10px; margin-top: 10px;">
